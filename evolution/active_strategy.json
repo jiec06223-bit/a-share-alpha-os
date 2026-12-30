@@ -1,0 +1,27 @@
+{
+  "active_gen": 7,
+  "updated_at": "2026-12-30 11:19:14",
+  "style_name": "弱市超跌冰点狙击",
+  "max_positions": 2,
+  "single_pos_pct": 35,
+  "stop_loss_pct": 4.5,
+  "take_profit_pct": 12.0,
+  "trailing_trigger_pct": 5.0,
+  "trailing_dd_pct": 2.5,
+  "max_hold_days": 7,
+  "market_filter": "trend_or_rebound",
+  "entry_mode": "oversold_rebound",
+  "max_bias5": 8.5,
+  "min_vol_ratio": 0.85,
+  "min_mom20": -2.0,
+  "rsi_max": 72,
+  "score_threshold": 58,
+  "exit_on_mkt_break": false,
+  "weights": {
+    "macro": 0.22,
+    "sentiment": 0.18,
+    "industry": 0.22,
+    "flow": 0.23,
+    "technical": 0.15
+  }
+}

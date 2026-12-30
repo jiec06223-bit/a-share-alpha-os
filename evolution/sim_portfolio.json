@@ -1,0 +1,129 @@
+{
+  "initial_cash": 100000.0,
+  "cash": 100000.0,
+  "start_date": "2026-12-25",
+  "updated_at": "2026-12-30 11:19:06",
+  "hs300_base_price": 3902.84,
+  "positions": [],
+  "trades": [],
+  "shadow_watch": [
+    {
+      "date": "2026-12-30",
+      "time": "11:19:00",
+      "reason": "大盘门控未放行 (🔴 红灯 · 强制空仓 · 情绪 27.1° ⑦ 退潮补跌 · 上涨占比 17.3%)",
+      "hs300_price": 3929.23,
+      "candidates": [
+        {
+          "symbol": "sz300750",
+          "code": "300750",
+          "name": "宁德时代",
+          "price": 214.93
+        },
+        {
+          "symbol": "sz002594",
+          "code": "002594",
+          "name": "比亚迪",
+          "price": 77.86
+        },
+        {
+          "symbol": "sh601328",
+          "code": "601328",
+          "name": "交通银行",
+          "price": 9.12
+        }
+      ],
+      "evaluated": false,
+      "verdict": null,
+      "detail": null
+    },
+    {
+      "date": "2026-12-25",
+      "time": "18:06:46",
+      "reason": "2026-12-25 11.4度绝对冰点，4795只下跌(中位数-3.22%)，68家非ST跌停，主力净流出-158.33亿，Gen 3 严格空仓避险",
+      "hs300_price": 3902.84,
+      "candidates": [
+        {
+          "symbol": "sh510330",
+          "code": "510330",
+          "name": "沪深300ETF华夏",
+          "price": 4.16
+        },
+        {
+          "symbol": "sh588060",
+          "code": "588060",
+          "name": "科创50ETF广发",
+          "price": 0.78
+        },
+        {
+          "symbol": "sz002439",
+          "code": "002439",
+          "name": "启明星辰",
+          "price": 17.41
+        }
+      ],
+      "evaluated": true,
+      "verdict": "MISSED_RALLY",
+      "detail": "踏空预警！跳过标的均值飙涨 +7.12%（沪深300 +0.68%）",
+      "evaluated_on": "2026-12-30",
+      "hs300_chg_pct": 0.68,
+      "cand_results": [
+        {
+          "name": "沪深300ETF华夏",
+          "code": "510330",
+          "chg_pct": 0.43
+        },
+        {
+          "name": "科创50ETF广发",
+          "code": "588060",
+          "chg_pct": -1.41
+        },
+        {
+          "name": "启明星辰",
+          "code": "002439",
+          "chg_pct": 22.34
+        }
+      ],
+      "avg_cand_chg_pct": 7.12
+    }
+  ],
+  "equity_curve": [
+    {
+      "date": "2026-12-25",
+      "equity": 100000.0,
+      "cash": 100000.0,
+      "holdings_val": 0.0,
+      "cum_return_pct": 0.0,
+      "hs300_price": 3902.84,
+      "hs300_cum_pct": 0.0,
+      "active_gen": 3,
+      "action_summary": "空仓休息"
+    },
+    {
+      "date": "2026-12-30",
+      "equity": 100000.0,
+      "cash": 100000.0,
+      "holdings_val": 0.0,
+      "cum_return_pct": 0.0,
+      "hs300_price": 3929.2,
+      "hs300_cum_pct": 0.68,
+      "active_gen": 3,
+      "action_summary": "空仓避险"
+    }
+  ],
+  "stats": {
+    "total_buys": 0,
+    "total_sells": 0,
+    "closed_trades": 0,
+    "wins": 0,
+    "losses": 0,
+    "win_rate_pct": 0.0,
+    "profit_factor": 0.0,
+    "realized_pnl": 0,
+    "total_fees": 0,
+    "max_drawdown_pct": 0.0,
+    "peak_equity": 100000.0,
+    "cash_days": 2,
+    "avoided_drop_hits": 0,
+    "missed_rally_hits": 1
+  }
+}

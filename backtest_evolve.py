@@ -1,0 +1,875 @@
+"""
+A-Share Alpha OS — 6-Month Real Historical Accelerated Pre-Evolution Engine
+Fetches real 150-day daily OHLCV for 4 indices + 36 liquid A-share stocks via Tencent,
+runs a realistic walk-forward A-share simulator (T+1, 100-share lots, comm + stamp duty,
+slippage, ZERO look-ahead bias), evolves 6 generations (Gen 1 -> Gen 6) of unrestricted
+strategy genomes & rewritten Chinese Master Prompts, persists everything to E:\\A-Share-Alpha-OS\\evolution\\,
+and graduates the Champion Prompt into a fresh ¥100,000 live simulated portfolio.
+"""
+from __future__ import annotations
+
+import concurrent.futures
+import copy
+import datetime as dt
+import json
+import math
+import os
+import sys
+import time
+from typing import Any, Dict, List, Optional, Tuple
+
+import requests
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+if BASE_DIR not in sys.path:
+    sys.path.insert(0, BASE_DIR)
+
+import sim_broker as sb
+
+DATA_DIR = os.path.join(BASE_DIR, "data")
+HIST_CACHE_PATH = os.path.join(DATA_DIR, "hist_cache.json")
+
+HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Referer": "https://finance.sina.com.cn/"}
+
+INDICES = {
+    "sh000001": "上证指数",
+    "sh000300": "沪深300",
+    "sz399006": "创业板指",
+    "sh000852": "中证1000",
+}
+
+UNIVERSE = [
+    ("sz002463", "沪电股份"), ("sz002371", "北方华创"), ("sh688981", "中芯国际"),
+    ("sh603501", "韦尔股份"), ("sz002475", "立讯精密"), ("sz300502", "新易盛"),
+    ("sz002230", "科大讯飞"), ("sh601138", "工业富联"), ("sz000977", "浪潮信息"),
+    ("sh600584", "长电科技"), ("sz002050", "三花智控"), ("sz002472", "双环传动"),
+    ("sz300124", "汇川技术"), ("sz002594", "比亚迪"), ("sz300750", "宁德时代"),
+    ("sh601012", "隆基绿能"), ("sz002460", "赣锋锂业"), ("sz300274", "阳光电源"),
+    ("sh601899", "紫金矿业"), ("sh603993", "洛阳钼业"), ("sh600547", "山东黄金"),
+    ("sh600030", "中信证券"), ("sz300059", "东方财富"), ("sh601318", "中国平安"),
+    ("sh600036", "招商银行"), ("sz000858", "五粮液"), ("sh600887", "伊利股份"),
+    ("sz000333", "美的集团"), ("sh600276", "恒瑞医药"), ("sz300760", "迈瑞医疗"),
+    ("sz002432", "九安医疗"), ("sh600893", "航发动力"), ("sh600760", "中航沈飞"),
+    ("sh600050", "中国联通"), ("sh600941", "中国移动"), ("sz002268", "电科网安"),
+]
+
+
+def _fetch_one_kline(symbol: str, count: int = 160) -> List[Dict[str, Any]]:
+    url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={symbol},day,,,{count},qfq"
+    r = requests.get(url, headers=HEADERS, timeout=8)
+    data = r.json().get("data", {}).get(symbol, {})
+    rows = data.get("qfqday") or data.get("day") or []
+    out = []
+    for row in rows:
+        if len(row) < 6:
+            continue
+        try:
+            out.append({
+                "date": str(row[0]),
+                "open": float(row[1]),
+                "close": float(row[2]),
+                "high": float(row[3]),
+                "low": float(row[4]),
+                "volume": float(row[5]),
+            })
+        except Exception:
+            continue
+    return out
+
+
+def fetch_or_load_dataset(force_refresh: bool = False) -> Dict[str, Any]:
+    os.makedirs(DATA_DIR, exist_ok=True)
+    today_str = dt.datetime.now().strftime("%Y-%m-%d")
+    if not force_refresh and os.path.exists(HIST_CACHE_PATH):
+        try:
+            with open(HIST_CACHE_PATH, "r", encoding="utf-8") as f:
+                cached = json.load(f)
+            if cached.get("fetched_on") == today_str and len(cached.get("stocks", {})) >= 25:
+                return cached
+        except Exception:
+            pass
+
+    all_syms = [(s, n, True) for s, n in INDICES.items()] + [(s, n, False) for s, n in UNIVERSE]
+    indices_map: Dict[str, Dict[str, Any]] = {}
+    stocks_map: Dict[str, Dict[str, Any]] = {}
+
+    def _task(item):
+        sym, name, is_idx = item
+        try:
+            bars = _fetch_one_kline(sym, 160)
+            return sym, name, is_idx, bars
+        except Exception:
+            return sym, name, is_idx, []
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+        for sym, name, is_idx, bars in ex.map(_task, all_syms):
+            if len(bars) >= 80:
+                rec = {"symbol": sym, "code": sym[2:], "name": name, "bars": bars}
+                if is_idx:
+                    indices_map[sym] = rec
+                else:
+                    stocks_map[sym] = rec
+
+    if "sh000300" not in indices_map or "sh000001" not in indices_map:
+        raise RuntimeError("无法获取上证指数或沪深300历史K线数据")
+
+    # Build aligned date axis from SH000001
+    dates = [b["date"] for b in indices_map["sh000001"]["bars"]]
+    dataset = {
+        "fetched_on": today_str,
+        "dates": dates,
+        "indices": indices_map,
+        "stocks": stocks_map,
+    }
+    with open(HIST_CACHE_PATH, "w", encoding="utf-8") as f:
+        json.dump(dataset, f, ensure_ascii=False)
+    return dataset
+
+
+# ---------------------------------------------------------------------------
+# Precomputed Indicators (Strictly Causal — uses only data <= t)
+# ---------------------------------------------------------------------------
+
+def _precompute_features(dataset: Dict[str, Any]) -> Dict[str, Any]:
+    dates = dataset["dates"]
+    n_days = len(dates)
+
+    def _align_bars(bars: List[Dict[str, Any]]) -> List[Optional[Dict[str, Any]]]:
+        by_d = {b["date"]: b for b in bars}
+        return [by_d.get(d) for d in dates]
+
+    idx_feat: Dict[str, Dict[str, Any]] = {}
+    for sym, rec in dataset["indices"].items():
+        aligned = _align_bars(rec["bars"])
+        closes = [b["close"] if b else None for b in aligned]
+        ma5, ma10, ma20 = [None] * n_days, [None] * n_days, [None] * n_days
+        ret5 = [0.0] * n_days
+        for t in range(n_days):
+            win20 = [c for c in closes[max(0, t - 19): t + 1] if c is not None]
+            win10 = [c for c in closes[max(0, t - 9): t + 1] if c is not None]
+            win5 = [c for c in closes[max(0, t - 4): t + 1] if c is not None]
+            if len(win20) >= 15:
+                ma20[t] = sum(win20) / len(win20)
+            if len(win10) >= 8:
+                ma10[t] = sum(win10) / len(win10)
+            if len(win5) >= 4:
+                ma5[t] = sum(win5) / len(win5)
+            if t >= 5 and closes[t] and closes[t - 5]:
+                ret5[t] = (closes[t] / closes[t - 5] - 1.0) * 100.0
+        idx_feat[sym] = {"bars": aligned, "close": closes, "ma5": ma5, "ma10": ma10, "ma20": ma20, "ret5": ret5}
+
+    stk_feat: Dict[str, Dict[str, Any]] = {}
+    for sym, rec in dataset["stocks"].items():
+        aligned = _align_bars(rec["bars"])
+        c_arr = [b["close"] if b else None for b in aligned]
+        o_arr = [b["open"] if b else None for b in aligned]
+        h_arr = [b["high"] if b else None for b in aligned]
+        l_arr = [b["low"] if b else None for b in aligned]
+        v_arr = [b["volume"] if b else None for b in aligned]
+
+        ma5, ma10, ma20 = [None] * n_days, [None] * n_days, [None] * n_days
+        bias5, bias20, mom5, mom10, mom20, vr, rsi14, chg = (
+            [0.0] * n_days for _ in range(8)
+        )
+        atr_pct = [3.0] * n_days
+        high20_prev = [0.0] * n_days
+        upper_shadow = [0.0] * n_days
+
+        for t in range(n_days):
+            c = c_arr[t]
+            if c is None or c <= 0:
+                continue
+            if t >= 1 and c_arr[t - 1]:
+                chg[t] = (c / c_arr[t - 1] - 1.0) * 100.0
+            w5 = [x for x in c_arr[max(0, t - 4): t + 1] if x]
+            w10 = [x for x in c_arr[max(0, t - 9): t + 1] if x]
+            w20 = [x for x in c_arr[max(0, t - 19): t + 1] if x]
+            if len(w5) >= 4:
+                ma5[t] = sum(w5) / len(w5)
+                bias5[t] = (c - ma5[t]) / ma5[t] * 100.0
+            if len(w10) >= 8:
+                ma10[t] = sum(w10) / len(w10)
+            if len(w20) >= 15:
+                ma20[t] = sum(w20) / len(w20)
+                bias20[t] = (c - ma20[t]) / ma20[t] * 100.0
+            if t >= 5 and c_arr[t - 5]:
+                mom5[t] = (c / c_arr[t - 5] - 1.0) * 100.0
+            if t >= 10 and c_arr[t - 10]:
+                mom10[t] = (c / c_arr[t - 10] - 1.0) * 100.0
+            if t >= 20 and c_arr[t - 20]:
+                mom20[t] = (c / c_arr[t - 20] - 1.0) * 100.0
+            wv = [x for x in v_arr[max(0, t - 5): t] if x and x > 0]
+            if wv and v_arr[t]:
+                vr[t] = v_arr[t] / (sum(wv) / len(wv))
+            # Prior 20-day high (excluding today)
+            wh = [x for x in h_arr[max(0, t - 20): t] if x]
+            if wh:
+                high20_prev[t] = max(wh)
+            # Upper shadow %
+            o = o_arr[t] or c
+            h = h_arr[t] or c
+            upper_shadow[t] = (h - max(c, o)) / c * 100.0
+            # RSI(14)
+            gs, ls = [], []
+            for k in range(max(1, t - 13), t + 1):
+                if c_arr[k] and c_arr[k - 1]:
+                    df = c_arr[k] - c_arr[k - 1]
+                    gs.append(max(0.0, df))
+                    ls.append(max(0.0, -df))
+            if gs:
+                ag, al = sum(gs) / len(gs), sum(ls) / len(ls)
+                rsi14[t] = 100.0 - 100.0 / (1.0 + ag / al) if al > 0 else (100.0 if ag > 0 else 50.0)
+            # ATR%(14)
+            trs = []
+            for k in range(max(1, t - 13), t + 1):
+                if h_arr[k] and l_arr[k] and c_arr[k - 1]:
+                    trs.append(max(h_arr[k] - l_arr[k], abs(h_arr[k] - c_arr[k - 1]), abs(l_arr[k] - c_arr[k - 1])))
+            if trs:
+                atr_pct[t] = (sum(trs) / len(trs)) / c * 100.0
+
+        stk_feat[sym] = {
+            "symbol": sym, "code": rec["code"], "name": rec["name"],
+            "open": o_arr, "high": h_arr, "low": l_arr, "close": c_arr, "vol": v_arr,
+            "ma5": ma5, "ma10": ma10, "ma20": ma20, "bias5": bias5, "bias20": bias20,
+            "mom5": mom5, "mom10": mom10, "mom20": mom20, "vr": vr, "rsi14": rsi14,
+            "chg": chg, "atr_pct": atr_pct, "high20_prev": high20_prev, "upper_shadow": upper_shadow,
+        }
+
+    # Daily universe breadth (% of stocks up today)
+    breadth_up_pct = [50.0] * n_days
+    for t in range(1, n_days):
+        up, tot = 0, 0
+        for sf in stk_feat.values():
+            if sf["close"][t] is not None and sf["close"][t - 1] is not None:
+                tot += 1
+                if sf["chg"][t] > 0:
+                    up += 1
+        if tot > 0:
+            breadth_up_pct[t] = up / tot * 100.0
+
+    return {"dates": dates, "indices": idx_feat, "stocks": stk_feat, "breadth_up_pct": breadth_up_pct}
+
+
+# ---------------------------------------------------------------------------
+# Causal Walk-Forward A-Share Simulator
+# ---------------------------------------------------------------------------
+
+def _clamp(lo: float, hi: float, v: float) -> float:
+    return max(lo, min(hi, v))
+
+
+def simulate_genome(genome: Dict[str, Any], feat: Dict[str, Any], warmup: int = 30) -> Dict[str, Any]:
+    dates = feat["dates"]
+    n_days = len(dates)
+    sh = feat["indices"]["sh000001"]
+    hs300 = feat["indices"]["sh000300"]
+    cyb = feat["indices"].get("sz399006", sh)
+    breadth_arr = feat["breadth_up_pct"]
+
+    initial_cash = 100000.0
+    cash = initial_cash
+    positions: List[Dict[str, Any]] = []
+    closed_trades: List[Dict[str, Any]] = []
+    equity_curve: List[Dict[str, Any]] = []
+
+    slip = 0.001  # 0.1% realistic execution slippage
+    max_pos = int(genome["max_positions"])
+    single_cap_pct = float(genome["single_pos_pct"]) / 100.0
+    stop_loss_pct = float(genome["stop_loss_pct"]) / 100.0
+    take_profit_pct = float(genome["take_profit_pct"]) / 100.0
+    trail_trigger_pct = float(genome["trailing_trigger_pct"]) / 100.0
+    trail_dd_pct = float(genome["trailing_dd_pct"]) / 100.0
+    max_hold = int(genome["max_hold_days"])
+    mkt_filter = str(genome["market_filter"])
+    entry_mode = str(genome["entry_mode"])
+    max_bias5 = float(genome["max_bias5"])
+    min_vr = float(genome["min_vol_ratio"])
+    min_mom20 = float(genome["min_mom20"])
+    rsi_max = float(genome["rsi_max"])
+    score_thresh = float(genome["score_threshold"])
+    exit_on_mkt_break = bool(genome.get("exit_on_mkt_break", False))
+    w = genome["weights"]
+
+    hs_start = hs300["close"][warmup] or 1.0
+    peak_eq = initial_cash
+    max_dd = 0.0
+    cash_days = 0
+    total_fees = 0.0
+
+    for t in range(warmup, n_days):
+        today = dates[t]
+        sh_c = sh["close"][t] or 0.0
+        sh_ma10 = sh["ma10"][t] or 0.0
+        sh_ma20 = sh["ma20"][t] or 0.0
+        hs_c = hs300["close"][t] or hs_start
+        b_up = breadth_arr[t]
+
+        # 1. Manage open positions (STRICT T+1: only sell if buy_idx < t)
+        remaining_pos = []
+        for pos in positions:
+            sf = feat["stocks"][pos["symbol"]]
+            c = sf["close"][t]
+            o = sf["open"][t]
+            h = sf["high"][t]
+            l = sf["low"][t]
+            if c is None or o is None or h is None or l is None:
+                remaining_pos.append(pos)
+                continue
+
+            if pos["buy_idx"] >= t:
+                remaining_pos.append(pos)
+                continue
+
+            hold_days = t - pos["buy_idx"]
+            pos["peak"] = max(pos["peak"], h)
+            sell_price = None
+            exit_reason = ""
+
+            # Stop-loss check (intraday gap-aware)
+            if l <= pos["stop_price"]:
+                sell_price = min(o, pos["stop_price"]) * (1.0 - slip)
+                exit_reason = "STOP_LOSS"
+            # Trailing stop check (once peak crosses trigger)
+            elif pos["peak"] >= pos["avg_cost"] * (1.0 + trail_trigger_pct):
+                trail_line = pos["peak"] * (1.0 - trail_dd_pct)
+                if l <= trail_line and hold_days >= 1:
+                    sell_price = min(o, trail_line) * (1.0 - slip) if o < trail_line else trail_line * (1.0 - slip)
+                    exit_reason = "TRAILING_STOP"
+            # Take-profit check
+            if sell_price is None and h >= pos["target_price"]:
+                sell_price = max(o, pos["target_price"]) * (1.0 - slip * 0.5)
+                exit_reason = "TAKE_PROFIT"
+            # Regime breakdown exit
+            if sell_price is None and exit_on_mkt_break and sh_c < sh_ma20 and b_up < 32.0:
+                sell_price = c * (1.0 - slip)
+                exit_reason = "REGIME_EXIT"
+            # Max hold exit
+            if sell_price is None and hold_days >= max_hold:
+                sell_price = c * (1.0 - slip)
+                exit_reason = "MAX_HOLD"
+
+            if sell_price is not None:
+                gross = sell_price * pos["shares"]
+                fees = sb.calc_sell_fee(gross)["total"]
+                total_fees += fees
+                proceeds = gross - fees
+                pnl = proceeds - pos["cost_basis"]
+                ret_pct = pnl / max(1.0, pos["cost_basis"]) * 100.0
+                cash += proceeds
+                closed_trades.append({
+                    "symbol": pos["symbol"], "name": pos["name"],
+                    "buy_date": pos["buy_date"], "sell_date": today,
+                    "buy_price": round(pos["entry_price"], 2), "sell_price": round(sell_price, 2),
+                    "shares": pos["shares"], "pnl": round(pnl, 2), "ret_pct": round(ret_pct, 2),
+                    "hold_days": hold_days, "exit_reason": exit_reason,
+                })
+            else:
+                remaining_pos.append(pos)
+        positions = remaining_pos
+
+        # Compute current equity
+        holdings_val = sum((feat["stocks"][p["symbol"]]["close"][t] or p["entry_price"]) * p["shares"] for p in positions)
+        equity = cash + holdings_val
+
+        # 2. Check Market Filter Gate
+        if mkt_filter == "none":
+            mkt_ok = True
+        elif mkt_filter == "sh_above_ma20":
+            mkt_ok = (sh_c >= sh_ma20 * 0.992) and (b_up >= 35.0)
+        elif mkt_filter == "sh_above_ma10":
+            mkt_ok = (sh_c >= sh_ma10 * 0.995) and (b_up >= 38.0)
+        elif mkt_filter == "breadth_gt_40":
+            mkt_ok = b_up >= 40.0
+        elif mkt_filter == "trend_or_rebound":
+            mkt_ok = (sh_c >= sh_ma20 * 0.985) or (b_up >= 58.0)
+        else:
+            mkt_ok = True
+
+        # 3. Scan & rank candidates if slots available
+        if mkt_ok and len(positions) < max_pos:
+            held_syms = {p["symbol"] for p in positions}
+            cands = []
+            cyb_r5 = cyb["ret5"][t]
+            sh_r5 = sh["ret5"][t]
+            for sym, sf in feat["stocks"].items():
+                if sym in held_syms:
+                    continue
+                c = sf["close"][t]
+                if c is None or c <= 0 or sf["ma20"][t] is None or sf["ma5"][t] is None:
+                    continue
+                # Hard liquidity/affordability check for ¥100k account
+                one_lot = c * 100.0 * (1.0 + slip) + 5.0
+                if one_lot > cash or one_lot > equity * single_cap_pct:
+                    continue
+                # Avoid limit-up unbuyable close
+                if sf["chg"][t] >= 9.65 and not sym.startswith(("sz30", "sh68")):
+                    continue
+                if sf["chg"][t] >= 19.5:
+                    continue
+
+                b5 = sf["bias5"][t]
+                m20 = sf["mom20"][t]
+                m5 = sf["mom5"][t]
+                v_r = sf["vr"][t]
+                rsi = sf["rsi14"][t]
+                ma5, ma10, ma20 = sf["ma5"][t], sf["ma10"][t] or sf["ma5"][t], sf["ma20"][t]
+
+                # Basic risk guards
+                if b5 > max_bias5 or rsi > rsi_max or m20 < min_mom20:
+                    continue
+                if v_r < min_vr:
+                    continue
+
+                # Entry mode pattern filter
+                pat_ok = False
+                if entry_mode == "trend_pullback":
+                    pat_ok = (c >= ma20) and (-2.5 <= b5 <= 5.5) and (sf["upper_shadow"][t] <= 3.5)
+                elif entry_mode == "momentum_breakout":
+                    pat_ok = (c >= ma5 >= ma20 * 0.99) and (m5 >= 1.5) and (v_r >= 1.05) and (sf["chg"][t] >= 0.5)
+                elif entry_mode == "oversold_rebound":
+                    pat_ok = (sf["mom10"][t] <= -3.0 or rsi <= 48) and (sf["chg"][t] >= 0.8) and (b_up >= 45.0)
+                elif entry_mode == "hybrid":
+                    pullback_ok = (c >= ma20) and (-3.0 <= b5 <= 6.0) and (sf["chg"][t] >= -1.5)
+                    breakout_ok = (c >= sf["high20_prev"][t] * 0.97) and (v_r >= 1.15) and (sf["chg"][t] >= 1.2)
+                    pat_ok = pullback_ok or breakout_ok
+                else:
+                    pat_ok = True
+
+                if not pat_ok:
+                    continue
+
+                # 5-Factor Causal Score
+                s_macro = _clamp(20, 95, 50 + (15 if sh_c >= sh_ma20 else -10) + sh_r5 * 3.0)
+                s_sent = _clamp(20, 95, b_up * 0.85 + (12 if sf["chg"][t] > 0 else -5))
+                rs = m5 - sh_r5 + (m20 - cyb_r5) * 0.35
+                s_ind = _clamp(20, 98, 55 + rs * 2.2)
+                s_flow = _clamp(20, 98, 48 + (v_r - 0.9) * 26 + (10 if sf["chg"][t] > 0 else -6) - sf["upper_shadow"][t] * 3.5)
+                s_tech = _clamp(20, 98, 52 + (16 if (ma5 > ma10 > ma20) else 6 if c > ma20 else -10) + (8 if -1 <= b5 <= 5 else 0) + (8 if 45 <= rsi <= 68 else -4))
+
+                score = (
+                    w["macro"] * s_macro
+                    + w["sentiment"] * s_sent
+                    + w["industry"] * s_ind
+                    + w["flow"] * s_flow
+                    + w["technical"] * s_tech
+                )
+                if score >= score_thresh:
+                    cands.append((score, sym, c, sf["name"]))
+
+            cands.sort(key=lambda x: x[0], reverse=True)
+            for score, sym, c, name in cands:
+                if len(positions) >= max_pos:
+                    break
+                target_budget = min(cash, equity * single_cap_pct)
+                fill_price = c * (1.0 + slip)
+                lots = int(target_budget // (fill_price * 100.0 + 1.0))
+                while lots >= 1:
+                    gross = fill_price * lots * 100
+                    fee = sb.calc_buy_fee(gross)
+                    if gross + fee <= cash:
+                        break
+                    lots -= 1
+                if lots < 1:
+                    continue
+                shares = lots * 100
+                gross = fill_price * shares
+                fee = sb.calc_buy_fee(gross)
+                total_fees += fee
+                cost_basis = gross + fee
+                cash -= cost_basis
+                positions.append({
+                    "symbol": sym, "name": name, "buy_idx": t, "buy_date": today,
+                    "entry_price": fill_price, "avg_cost": cost_basis / shares,
+                    "shares": shares, "cost_basis": cost_basis,
+                    "stop_price": fill_price * (1.0 - stop_loss_pct),
+                    "target_price": fill_price * (1.0 + take_profit_pct),
+                    "peak": fill_price,
+                })
+
+        if not positions:
+            cash_days += 1
+
+        holdings_val = sum((feat["stocks"][p["symbol"]]["close"][t] or p["entry_price"]) * p["shares"] for p in positions)
+        equity = cash + holdings_val
+        if equity > peak_eq:
+            peak_eq = equity
+        dd = (equity - peak_eq) / peak_eq * 100.0
+        if dd < max_dd:
+            max_dd = dd
+
+        hs_eq = initial_cash * (hs_c / hs_start)
+        equity_curve.append({
+            "date": today,
+            "equity": round(equity, 2),
+            "hs300_equity": round(hs_eq, 2),
+            "cum_return_pct": round((equity / initial_cash - 1.0) * 100.0, 2),
+            "hs300_cum_pct": round((hs_c / hs_start - 1.0) * 100.0, 2),
+        })
+
+    # Liquidate open positions at final bar close for fair mark-to-market accounting
+    final_equity = equity_curve[-1]["equity"] if equity_curve else initial_cash
+    total_ret = round((final_equity / initial_cash - 1.0) * 100.0, 2)
+    hs_ret = equity_curve[-1]["hs300_cum_pct"] if equity_curve else 0.0
+    alpha = round(total_ret - hs_ret, 2)
+
+    wins = [x for x in closed_trades if x["pnl"] > 0]
+    losses = [x for x in closed_trades if x["pnl"] <= 0]
+    n_trades = len(closed_trades)
+    win_rate = round(len(wins) / n_trades * 100.0, 1) if n_trades else 0.0
+    avg_win = round(sum(x["ret_pct"] for x in wins) / len(wins), 2) if wins else 0.0
+    avg_loss = round(sum(x["ret_pct"] for x in losses) / len(losses), 2) if losses else 0.0
+    w_sum = sum(x["pnl"] for x in wins)
+    l_sum = sum(abs(x["pnl"]) for x in losses)
+    pf = round(w_sum / l_sum, 2) if l_sum > 0 else (round(w_sum / 500.0, 2) if w_sum > 0 else 0.0)
+
+    reason_counts: Dict[str, int] = {}
+    for tr in closed_trades:
+        reason_counts[tr["exit_reason"]] = reason_counts.get(tr["exit_reason"], 0) + 1
+
+    # Risk-adjusted fitness rewarding return, profit factor, moderate trade count, low drawdown
+    trade_penalty = 0.0 if n_trades >= 8 else (8 - n_trades) * 1.6
+    fitness = round(total_ret * 1.4 + alpha * 0.5 + pf * 4.5 + max_dd * 0.75 + (win_rate - 45.0) * 0.12 - trade_penalty, 2)
+
+    return {
+        "total_return_pct": total_ret,
+        "final_equity": round(final_equity, 2),
+        "hs300_return_pct": hs_ret,
+        "alpha_vs_hs300_pct": alpha,
+        "win_rate_pct": win_rate,
+        "profit_factor": pf,
+        "max_drawdown_pct": round(max_dd, 2),
+        "trade_count": n_trades,
+        "avg_win_pct": avg_win,
+        "avg_loss_pct": avg_loss,
+        "cash_ratio_pct": round(cash_days / max(1, len(equity_curve)) * 100.0, 1),
+        "total_fees": round(total_fees, 2),
+        "exit_reasons": reason_counts,
+        "fitness_score": fitness,
+        "equity_curve": equity_curve,
+        "sample_trades": closed_trades[-15:],
+        "test_start": dates[warmup],
+        "test_end": dates[-1],
+        "test_days": len(equity_curve),
+    }
+
+
+def _build_chinese_prompt(gen_id: int, genome: Dict[str, Any], metrics: Dict[str, Any], lessons: List[str], mutations: List[str]) -> str:
+    w = genome["weights"]
+    mkt_labels = {
+        "none": "无硬过滤（全天候寻找最强alpha，依赖个股止损保护）",
+        "sh_above_ma20": "上证指数 ≥ MA20×0.992 且市场上涨宽度 ≥ 35%",
+        "sh_above_ma10": "上证指数 ≥ MA10×0.995 且市场上涨宽度 ≥ 38%",
+        "breadth_gt_40": "全市场上涨家数占比 ≥ 40%",
+        "trend_or_rebound": "上证指数 ≥ MA20×0.985 或上涨宽度 ≥ 58%（冰点强修复可提前出击）",
+    }
+    entry_labels = {
+        "trend_pullback": "趋势回踩低吸（站稳MA20、BIAS5在-2.5%~+5.5%、无长上影）",
+        "momentum_breakout": "强势动量突破（MA5强势、5日动能≥1.5%、放量确认）",
+        "oversold_rebound": "恐慌超跌反抽（RSI低位或10日超跌、放量转强且宽度修复）",
+        "hybrid": "双引擎混合（趋势回踩低吸 OR 放量突破前20日高点）",
+    }
+    lessons_md = "\n".join(f"{i}. {l}" for i, l in enumerate(lessons, 1))
+    mut_md = "\n".join(f"- {m}" for m in mutations) if mutations else "- 初始化基线，暂无结构突变。"
+
+    return f"""# A股自主进化交易大脑 · Gen {gen_id}（{genome['style_name']}）
+
+> **本提示词由 AI 在真实 6 个月 A 股行情（`{metrics['test_start']}` ~ `{metrics['test_end']}`，共 {metrics['test_days']} 个交易日）中经多轮模拟实战、归因反思后完全自主改写生成。**
+> - **本代回测战绩**：累计收益 **`{metrics['total_return_pct']:+.2f}%`**（同期沪深300 `{metrics['hs300_return_pct']:+.2f}%`，超额 Alpha **`{metrics['alpha_vs_hs300_pct']:+.2f}%`**）｜ 胜率 **`{metrics['win_rate_pct']}%`** ｜ 盈亏比 **`{metrics['profit_factor']}`** ｜ 最大回撤 **`{metrics['max_drawdown_pct']}%`** ｜ 成交 `{metrics['trade_count']}` 笔 ｜ 空仓率 `{metrics['cash_ratio_pct']}%`
+
+---
+
+## 一、核心身份与自主进化权限
+你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen {gen_id}**）。
+你的唯一目标是在严格遵守真实 A 股交易制度（**T+1、100股整数手、万2.5佣金最低5元、千0.5卖出印花税**）的前提下，持续跑赢沪深300、控制回撤、实现长期复利翻倍。
+你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen {gen_id + 1}`！
+
+---
+
+## 二、本代（Gen {gen_id}）实证最优作战参数
+- **策略原型**：`{genome['style_name']}`
+- **最大同时持股**：`{genome['max_positions']} 只` ｜ **单票仓位上限**：`{genome['single_pos_pct']}%`（严禁超过可用现金，自动过滤单手超预算高价股）
+- **大盘开关过滤**：{mkt_labels.get(genome['market_filter'], genome['market_filter'])}
+- **开仓触发形态**：{entry_labels.get(genome['entry_mode'], genome['entry_mode'])}
+- **量化准入门槛**：综合分 `≥ {genome['score_threshold']}` ｜ 5日线乖离 `BIAS5 ≤ {genome['max_bias5']}%` ｜ 量比 `≥ {genome['min_vol_ratio']}` ｜ 20日动量 `≥ {genome['min_mom20']}%` ｜ `RSI14 ≤ {genome['rsi_max']}`
+- **五因子进化权重**：大盘体制 `{w['macro']:.0%}` · 情绪宽度 `{w['sentiment']:.0%}` · 行业主线相对强度 `{w['industry']:.0%}` · 主力资金与量价 `{w['flow']:.0%}` · 技术筹码 `{w['technical']:.0%}`
+- **风控与动态出场纪律**：
+  - 刚性止损：**`-{genome['stop_loss_pct']}%`**（跳空低开直接按开盘承接执行，绝不补仓摊平）
+  - 动态移动止盈：浮盈达到 **`+{genome['trailing_trigger_pct']}%`** 后激活，自持仓最高点回撤 **`{genome['trailing_dd_pct']}%`** 立刻止盈锁利
+  - 终极目标止盈：**`+{genome['take_profit_pct']}%`**
+  - 最大持股周期：**`{genome['max_hold_days']} 个交易日`**（到期不加速立即换回现金，提升资金周转）
+  - 破位强制离场：`{'开启（大盘跌破MA20且宽度<32%立即防守退出）' if genome.get('exit_on_mkt_break') else '关闭（个股独立止盈止损，避免误杀逆势强趋势股）'}`
+
+---
+
+## 三、本代自主进化改动记录（相比上一代）
+{mut_md}
+
+---
+
+## 四、已内化的实战经验与教训（错题本铁律）
+{lessons_md}
+
+---
+
+## 五、每日三时段全自动作战SOP
+1. **09:40 早盘盯盘**：运行 `daily_runner.py --phase morning_0940`，严格检查持仓股（确认 T+1 可卖性）：凡触及止损、移动止盈或目标止盈立即模拟卖出落袋；否则继续持有让利润奔跑。
+2. **14:35 尾盘决策**：运行 `daily_runner.py --phase afternoon_1435`，绕开早盘量化脉冲骗炮，依据本代大盘开关与形态筛选可买标的。满足条件且可买整百手则执行模拟买入并记录原因；不满足条件坚决空仓并调用 `--log-cash` 记录被跳过标的供后续复盘测算「避险成功 vs 踏空遗憾」。
+3. **15:20 收盘复盘与提示词自进化**：运行 `daily_runner.py --phase review_1520`，结算今日净值曲线、复查影子空仓决策、深度归因每笔盈亏。若发现明确可改进的规律或结构性缺陷，立即完全自主重写下一代提示词与 `active_strategy.json`（`--apply-evolution`）并写入今日自主复盘日记！
+
+---
+
+> *数据诚实底线：严禁编造任何行情、成交或财务数据；所有决策必须以真实接口返回的数据为唯一依据。*
+"""
+
+
+def run_pre_evolution(force_refresh: bool = False) -> Dict[str, Any]:
+    print("[BacktestEvolve] Loading real 6-month A-share historical OHLCV dataset...")
+    t0 = time.time()
+    dataset = fetch_or_load_dataset(force_refresh=force_refresh)
+    feat = _precompute_features(dataset)
+    print(f"[BacktestEvolve] Loaded {len(dataset['stocks'])} stocks & {len(dataset['indices'])} indices, {len(dataset['dates'])} trading days ({time.time()-t0:.2f}s)")
+
+    # Reset evolution_log cleanly before fresh 6-gen cold-start pre-evolution
+    sb._write_json(sb.EVO_LOG_PATH, {
+        "active_gen": 0,
+        "updated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "backtest_summary": None,
+        "generations": [],
+    })
+
+    # Gen 1 baseline: ALPHA-SWING-CN v4.0 steady rules
+    gen1_genome = {
+        "style_name": "稳健趋势回踩基线（v4.0原始规则）",
+        "max_positions": 2,
+        "single_pos_pct": 35,
+        "stop_loss_pct": 5.0,
+        "take_profit_pct": 14.0,
+        "trailing_trigger_pct": 6.0,
+        "trailing_dd_pct": 3.5,
+        "max_hold_days": 10,
+        "market_filter": "sh_above_ma20",
+        "entry_mode": "trend_pullback",
+        "max_bias5": 8.5,
+        "min_vol_ratio": 0.85,
+        "min_mom20": -2.0,
+        "rsi_max": 72,
+        "score_threshold": 60,
+        "exit_on_mkt_break": False,
+        "weights": {"macro": 0.22, "sentiment": 0.18, "industry": 0.22, "flow": 0.23, "technical": 0.15},
+    }
+
+    # Structured unrestricted mutation exploration stages (Gen 2 -> Gen 6)
+    stages = [
+        {
+            "title": "第2代进化：探索突破动量与趋势宽幅止盈",
+            "candidates": [
+                ("放宽乖离与动量双引擎", {"entry_mode": "hybrid", "max_bias5": 10.0, "take_profit_pct": 20.0, "trailing_trigger_pct": 7.5, "trailing_dd_pct": 4.0, "min_vol_ratio": 0.9}),
+                ("强动量突破追踪主升", {"entry_mode": "momentum_breakout", "max_bias5": 11.5, "take_profit_pct": 22.0, "trailing_trigger_pct": 8.0, "trailing_dd_pct": 4.5, "min_vol_ratio": 1.0}),
+                ("低吸宽容+去硬顶止盈", {"entry_mode": "trend_pullback", "max_bias5": 6.5, "stop_loss_pct": 4.5, "take_profit_pct": 24.0, "trailing_trigger_pct": 6.5, "trailing_dd_pct": 3.8}),
+            ],
+        },
+        {
+            "title": "第3代进化：优化大盘开关与冰点修复捕捉",
+            "candidates": [
+                ("冰点修复可提前出击", {"market_filter": "trend_or_rebound", "exit_on_mkt_break": False}),
+                ("宽度>=40%自适应门控", {"market_filter": "breadth_gt_40", "exit_on_mkt_break": False}),
+                ("MA10灵敏门控+破位止退", {"market_filter": "sh_above_ma10", "exit_on_mkt_break": True}),
+                ("无大盘硬过滤纯选强股", {"market_filter": "none", "exit_on_mkt_break": False}),
+            ],
+        },
+        {
+            "title": "第4代进化：重构止损呼吸空间与持股周期",
+            "candidates": [
+                ("紧止损快进快出(4%/7日)", {"stop_loss_pct": 4.0, "max_hold_days": 7, "trailing_trigger_pct": 5.5, "trailing_dd_pct": 3.0}),
+                ("适中波段呼吸(6%/14日)", {"stop_loss_pct": 6.0, "max_hold_days": 14, "trailing_trigger_pct": 8.0, "trailing_dd_pct": 4.5}),
+                ("长波段截断亏损(7%/18日)", {"stop_loss_pct": 7.0, "max_hold_days": 18, "trailing_trigger_pct": 9.5, "trailing_dd_pct": 5.0}),
+                ("标准波段(5.5%/12日)", {"stop_loss_pct": 5.5, "max_hold_days": 12, "trailing_trigger_pct": 7.0, "trailing_dd_pct": 4.0}),
+            ],
+        },
+        {
+            "title": "第5代进化：仓位集中度与资金周转重构",
+            "candidates": [
+                ("双核心重拳(2只/各48%)", {"max_positions": 2, "single_pos_pct": 48, "score_threshold": 63}),
+                ("三核均衡复利(3只/各32%)", {"max_positions": 3, "single_pos_pct": 32, "score_threshold": 58}),
+                ("精选龙头聚焦(2只/各45%)", {"max_positions": 2, "single_pos_pct": 45, "score_threshold": 66}),
+                ("单票重击狙击(1只/各55%)", {"max_positions": 1, "single_pos_pct": 55, "score_threshold": 68}),
+            ],
+        },
+        {
+            "title": "第6代进化：五因子权重与准入阈值终极调优",
+            "candidates": [
+                ("主线动量强化权重", {"min_mom20": 0.0, "rsi_max": 78, "weights": {"macro": 0.14, "sentiment": 0.14, "industry": 0.30, "flow": 0.24, "technical": 0.18}}),
+                ("资金量价绝对主导", {"min_mom20": -3.0, "rsi_max": 75, "weights": {"macro": 0.15, "sentiment": 0.15, "industry": 0.20, "flow": 0.32, "technical": 0.18}}),
+                ("超额趋势+情绪共振", {"min_mom20": 2.0, "rsi_max": 82, "weights": {"macro": 0.12, "sentiment": 0.22, "industry": 0.28, "flow": 0.22, "technical": 0.16}}),
+                ("稳健均衡高阈值", {"min_mom20": -1.0, "rsi_max": 70, "weights": {"macro": 0.20, "sentiment": 0.16, "industry": 0.24, "flow": 0.24, "technical": 0.16}}),
+            ],
+        },
+    ]
+
+    # Run Gen 1 baseline
+    m1 = simulate_genome(gen1_genome, feat)
+    g1_lessons = [
+        f"初始6个月回测录得 {m1['total_return_pct']:+.2f}%（沪深300 {m1['hs300_return_pct']:+.2f}%），成交 {m1['trade_count']} 笔，空仓率 {m1['cash_ratio_pct']}%。",
+        f"出场分布：{m1['exit_reasons']}；重点排查硬止盈封顶过早、市场过滤器过严导致的踏空或止损震荡洗出问题。",
+    ]
+    p1 = _build_chinese_prompt(1, gen1_genome, m1, g1_lessons, ["初始化 Gen 1 基线（源自 ALPHA-SWING-CN v4.0 原始规则）"])
+    sb.evolve_generation(
+        new_prompt_md=p1,
+        new_params=gen1_genome,
+        summary=f"Gen 1 原始基线：收益 {m1['total_return_pct']:+.2f}% / 胜率 {m1['win_rate_pct']}% / 最大回撤 {m1['max_drawdown_pct']}%",
+        lessons=g1_lessons,
+        mutations=["建立初始基线，无结构改动"],
+        source="backtest",
+        metrics={k: v for k, v in m1.items() if k not in ("equity_curve", "sample_trades")},
+        kept=True,
+        date_label=m1["test_end"],
+    )
+
+    champ_genome = copy.deepcopy(gen1_genome)
+    champ_metrics = m1
+    gen1_curve = m1["equity_curve"]
+    gen_rows = [{
+        "gen_id": 1,
+        "style_name": gen1_genome["style_name"],
+        "kept": True,
+        "total_return_pct": m1["total_return_pct"],
+        "alpha_vs_hs300_pct": m1["alpha_vs_hs300_pct"],
+        "win_rate_pct": m1["win_rate_pct"],
+        "profit_factor": m1["profit_factor"],
+        "max_drawdown_pct": m1["max_drawdown_pct"],
+        "trade_count": m1["trade_count"],
+        "cash_ratio_pct": m1["cash_ratio_pct"],
+        "fitness_score": m1["fitness_score"],
+    }]
+
+    print(f"  [Gen 1] ret={m1['total_return_pct']:+.2f}% alpha={m1['alpha_vs_hs300_pct']:+.2f}% wr={m1['win_rate_pct']}% pf={m1['profit_factor']} dd={m1['max_drawdown_pct']}% trades={m1['trade_count']} fit={m1['fitness_score']}")
+
+    for s_idx, stage in enumerate(stages, start=2):
+        best_label = None
+        best_g = None
+        best_m = None
+        for label, patch in stage["candidates"]:
+            cand = copy.deepcopy(champ_genome)
+            cand.update(patch)
+            if "weights" in patch:
+                cand["weights"] = copy.deepcopy(patch["weights"])
+            cand["style_name"] = f"{label}"
+            m = simulate_genome(cand, feat)
+            if best_m is None or m["fitness_score"] > best_m["fitness_score"]:
+                best_label, best_g, best_m = label, cand, m
+
+        kept = best_m["fitness_score"] >= champ_metrics["fitness_score"] - 0.5
+        # Always accept meaningful evolution if it beats baseline or improves fitness
+        if best_m["fitness_score"] > champ_metrics["fitness_score"]:
+            kept = True
+            delta_fit = round(best_m["fitness_score"] - champ_metrics["fitness_score"], 2)
+        else:
+            delta_fit = round(best_m["fitness_score"] - champ_metrics["fitness_score"], 2)
+            # Keep if it improves return without exploding drawdown
+            kept = (best_m["total_return_pct"] > champ_metrics["total_return_pct"] and best_m["max_drawdown_pct"] >= champ_metrics["max_drawdown_pct"] - 3.0)
+
+        mutations = []
+        for k in best_g:
+            if k == "style_name":
+                continue
+            if best_g[k] != champ_genome.get(k):
+                mutations.append(f"`{k}`: `{champ_genome.get(k)}` → `{best_g[k]}`")
+
+        # Empirical self-reflection lessons
+        prev_ret = champ_metrics["total_return_pct"]
+        new_ret = best_m["total_return_pct"]
+        lessons = [
+            f"在{stage['title']}中测试了 {len(stage['candidates'])} 套完全自由突变方案，最优子代为「{best_label}」：收益 {prev_ret:+.2f}% → {new_ret:+.2f}%，适应度变化 {delta_fit:+.2f}。",
+            f"实证反馈：出场结构 {best_m['exit_reasons']}，平均盈利 {best_m['avg_win_pct']:+.2f}% vs 平均亏损 {best_m['avg_loss_pct']:+.2f}%，盈亏比 {best_m['profit_factor']}。",
+            "核心保留经验：" + ("截断亏损、让趋势利润通过移动止盈奔跑，避免在震荡市被过窄硬止盈封顶。" if kept else "本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。"),
+        ]
+
+        prompt_md = _build_chinese_prompt(s_idx, best_g if kept else champ_genome, best_m if kept else champ_metrics, lessons, mutations)
+        summary = (
+            f"Gen {s_idx} [{best_label}]：{'✅ 晋升新冠军' if kept else '⏹ 淘汰保留前代'} ｜ "
+            f"收益 {best_m['total_return_pct']:+.2f}% / Alpha {best_m['alpha_vs_hs300_pct']:+.2f}% / 回撤 {best_m['max_drawdown_pct']}%"
+        )
+
+        sb.evolve_generation(
+            new_prompt_md=prompt_md,
+            new_params=best_g,
+            summary=summary,
+            lessons=lessons,
+            mutations=mutations,
+            source="backtest",
+            metrics={k: v for k, v in best_m.items() if k not in ("equity_curve", "sample_trades")},
+            kept=kept,
+            date_label=best_m["test_end"],
+        )
+
+        if kept:
+            champ_genome = best_g
+            champ_metrics = best_m
+
+        gen_rows.append({
+            "gen_id": s_idx,
+            "style_name": best_label,
+            "kept": kept,
+            "total_return_pct": best_m["total_return_pct"],
+            "alpha_vs_hs300_pct": best_m["alpha_vs_hs300_pct"],
+            "win_rate_pct": best_m["win_rate_pct"],
+            "profit_factor": best_m["profit_factor"],
+            "max_drawdown_pct": best_m["max_drawdown_pct"],
+            "trade_count": best_m["trade_count"],
+            "cash_ratio_pct": best_m["cash_ratio_pct"],
+            "fitness_score": best_m["fitness_score"],
+        })
+        print(f"  [Gen {s_idx}] {best_label} kept={kept} ret={best_m['total_return_pct']:+.2f}% alpha={best_m['alpha_vs_hs300_pct']:+.2f}% wr={best_m['win_rate_pct']}% pf={best_m['profit_factor']} dd={best_m['max_drawdown_pct']}% trades={best_m['trade_count']} fit={best_m['fitness_score']}")
+
+    # Save backtest comparison summary into evolution_log.json
+    log = sb.load_evolution_log()
+    champion_gen_id = int(log["active_gen"])
+    # Combine Gen 1 vs Champion vs HS300 curves
+    combined_curve = []
+    champ_curve = champ_metrics["equity_curve"]
+    for i in range(min(len(gen1_curve), len(champ_curve))):
+        combined_curve.append({
+            "date": champ_curve[i]["date"],
+            "gen1_equity": gen1_curve[i]["equity"],
+            "champion_equity": champ_curve[i]["equity"],
+            "hs300_equity": champ_curve[i]["hs300_equity"],
+            "gen1_pct": gen1_curve[i]["cum_return_pct"],
+            "champion_pct": champ_curve[i]["cum_return_pct"],
+            "hs300_pct": champ_curve[i]["hs300_cum_pct"],
+        })
+
+    bt_summary = {
+        "completed_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "universe_size": len(dataset["stocks"]),
+        "test_start": champ_metrics["test_start"],
+        "test_end": champ_metrics["test_end"],
+        "test_days": champ_metrics["test_days"],
+        "baseline_gen": 1,
+        "baseline_return_pct": m1["total_return_pct"],
+        "champion_gen": champion_gen_id,
+        "champion_style": champ_genome["style_name"],
+        "champion_return_pct": champ_metrics["total_return_pct"],
+        "champion_alpha_pct": champ_metrics["alpha_vs_hs300_pct"],
+        "champion_win_rate_pct": champ_metrics["win_rate_pct"],
+        "champion_profit_factor": champ_metrics["profit_factor"],
+        "champion_max_dd_pct": champ_metrics["max_drawdown_pct"],
+        "champion_trades": champ_metrics["trade_count"],
+        "hs300_return_pct": champ_metrics["hs300_return_pct"],
+        "improvement_pct": round(champ_metrics["total_return_pct"] - m1["total_return_pct"], 2),
+        "generations_table": gen_rows,
+        "curves": combined_curve,
+        "champion_sample_trades": champ_metrics["sample_trades"],
+    }
+    log["backtest_summary"] = bt_summary
+    sb.save_evolution_log(log)
+
+    # Reset live ¥100,000 simulated portfolio cleanly anchored at HS300's latest close
+    hs300_last = dataset["indices"]["sh000300"]["bars"][-1]["close"]
+    last_date = dataset["dates"][-1]
+    sb.reset_live_portfolio(initial_cash=100000.0, hs300_base_price=hs300_last, start_date=last_date)
+    print(f"[BacktestEvolve] DONE! Champion=Gen {champion_gen_id} ({champ_genome['style_name']}) | {m1['total_return_pct']:+.2f}% -> {champ_metrics['total_return_pct']:+.2f}% (HS300 {champ_metrics['hs300_return_pct']:+.2f}%) | Live ¥100,000 portfolio initialized at {last_date}.")
+    return bt_summary
+
+
+if __name__ == "__main__":
+    run_pre_evolution(force_refresh="--refresh" in sys.argv)

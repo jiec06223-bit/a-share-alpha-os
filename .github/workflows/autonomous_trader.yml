@@ -1,0 +1,135 @@
+name: A-Share Alpha OS · 24/7 Cloud Autonomous Trader & Self-Evolution
+
+on:
+  schedule:
+    # 北京时间 (UTC+8) 周一至周五 09:40 — 早盘 T+1 持仓止盈止损盯盘
+    - cron: '40 1 * * 1-5'
+    # 北京时间 (UTC+8) 周一至周五 14:35 — 尾盘实盘买/卖/空仓模拟下单 + 微信播报
+    - cron: '35 6 * * 1-5'
+    # 北京时间 (UTC+8) 周一至周五 15:20 — 收盘净值结算 + 双擎复盘自动进化策略与提示词 + 微信日报
+    - cron: '20 7 * * 1-5'
+
+  # 首次推送代码或修改前端样式时自动刷新在线网页看板
+  push:
+    branches: [ main ]
+    paths:
+      - 'static/**'
+      - '.github/workflows/autonomous_trader.yml'
+
+  # 支持随时在 GitHub 网页手动一键触发测试
+  workflow_dispatch:
+    inputs:
+      phase:
+        description: '选择执行阶段 (auto 按当前北京时间自动匹配)'
+        required: true
+        default: 'review_1520'
+        type: choice
+        options:
+          - review_1520
+          - afternoon_1435
+          - morning_0940
+          - export_only
+          - auto
+      force:
+        description: '非交易日/收盘后强制演练执行 (周末测试选 true)'
+        required: true
+        default: 'false'
+        type: boolean
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: ashare-alpha-os-autonomy
+  cancel-in-progress: false
+
+jobs:
+  trade-evolve-and-publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: 'pip'
+
+      - name: Install lightweight dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run Autonomous Trading, Dual-Engine Self-Evolution & Export Cloud Site
+        env:
+          TZ: Asia/Shanghai
+          # 大模型 API Key（任配其一即可开启双擎大模型改写提示词；全不配也能靠纯量化遗传引擎 100% 自动进化！）
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DASHSCOPE_API_KEY: ${{ secrets.DASHSCOPE_API_KEY }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
+          LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
+          LLM_MODEL: ${{ secrets.LLM_MODEL }}
+          # 微信实时推送（任配其一即可推送到手机微信）
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
+          WECHAT_WORK_WEBHOOK: ${{ secrets.WECHAT_WORK_WEBHOOK }}
+          DASHBOARD_PUBLIC_URL: ${{ secrets.DASHBOARD_PUBLIC_URL }}
+        run: |
+          if [ "${{ github.event_name }}" = "push" ]; then
+            PHASE="export_only"
+            FORCE_FLAG=""
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            PHASE="${{ inputs.phase }}"
+            if [ "${{ inputs.force }}" = "true" ]; then
+              FORCE_FLAG="--force"
+            else
+              FORCE_FLAG=""
+            fi
+          else
+            case "${{ github.event.schedule }}" in
+              "40 1 * * 1-5") PHASE="morning_0940" ;;
+              "35 6 * * 1-5") PHASE="afternoon_1435" ;;
+              "20 7 * * 1-5") PHASE="review_1520" ;;
+              *) PHASE="auto" ;;
+            esac
+            FORCE_FLAG=""
+          fi
+
+          echo ">>> Executing Cloud Autonomy Phase: $PHASE $FORCE_FLAG"
+          python cloud_autonomy.py --phase "$PHASE" $FORCE_FLAG
+
+      - name: Commit Evolved Prompts, Strategy Genome, Ledger & Snapshot to Git
+        run: |
+          git config user.name "A-Share Alpha OS Bot"
+          git config user.email "alpha-os-bot@users.noreply.github.com"
+          git add evolution/ data/ docs/
+          if git diff --staged --quiet; then
+            echo "No state changes to commit."
+          else
+            TS=$(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M CST')
+            git commit -m "🧬 Auto-Evolve & Sync ($TS) [skip ci]"
+            git pull --rebase --autostash origin main
+            git push origin main
+          fi
+
+      - name: Setup GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Static Cloud Dashboard Artifact (./docs)
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './docs'
+
+      - name: Deploy Live Dashboard to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,146 @@
+{
+  "version": "v4.4",
+  "iteration_count": 4,
+  "updated_at": "2026-12-30 11:19:14",
+  "account_config": {
+    "capital_wan": 10.0,
+    "max_risk_per_trade_pct": 2.0,
+    "max_holdings": 3,
+    "single_pos_cap_pct": 35.0
+  },
+  "weights": {
+    "macro": 0.22,
+    "sentiment": 0.18,
+    "industry": 0.22,
+    "flow": 0.23,
+    "technical": 0.15
+  },
+  "rule_patches": [
+    {
+      "id": "patch-v4-1",
+      "version": "v4.0",
+      "time": "2026-12-17 15:46:20",
+      "rule": "小资金保本第一：大盘亮红灯或全市场筛不出 AlphaScore>=75 且盈亏比>=2:1 的零雷标的时，坚决空仓休息。",
+      "source": "ALPHA-SWING-CN v4.0 基线"
+    },
+    {
+      "id": "patch-v4-2",
+      "version": "v4.0",
+      "time": "2026-12-17 15:46:20",
+      "rule": "中短线纪律：以损定仓锁死单笔亏<=总资金2%；浮盈+5%移止损至成本保本，+10%减半锁利，剩余沿5/10日线持有。",
+      "source": "ALPHA-SWING-CN v4.0 基线"
+    },
+    {
+      "id": "patch-v4-3",
+      "version": "v4.0",
+      "time": "2026-12-17 15:46:20",
+      "rule": "反量化收割：存量轮动市(M3)放弃早盘脉冲追高，主攻【形态①主线核心回踩】与【形态③14:30尾盘确定性建仓】。",
+      "source": "ALPHA-SWING-CN v4.0 基线"
+    }
+  ],
+  "changelog": [
+    {
+      "version": "v4.4",
+      "time": "2026-12-30 11:19:14",
+      "summary": "同步自主进化 Gen 7 (live): 2026-12-30 量化遗传引擎自主晋升 [弱市超跌冰点狙击] (适应度 +6.12)",
+      "weights": {
+        "macro": 0.22,
+        "sentiment": 0.18,
+        "industry": 0.22,
+        "flow": 0.23,
+        "technical": 0.15
+      }
+    },
+    {
+      "version": "v4.3",
+      "time": "2026-12-25 18:03:21",
+      "summary": "同步自主进化 Gen 3 (backtest): Gen 3 [冰点修复可提前出击]：✅ 晋升新冠军 ｜ 收益 -11.19% / Alpha +9.83% / 回撤 -",
+      "weights": {
+        "macro": 0.22,
+        "sentiment": 0.18,
+        "industry": 0.22,
+        "flow": 0.23,
+        "technical": 0.15
+      }
+    },
+    {
+      "version": "v4.2",
+      "time": "2026-12-25 18:03:21",
+      "summary": "同步自主进化 Gen 1 (backtest): Gen 1 原始基线：收益 -17.59% / 胜率 25.0% / 最大回撤 -18.66%",
+      "weights": {
+        "macro": 0.22,
+        "sentiment": 0.18,
+        "industry": 0.22,
+        "flow": 0.23,
+        "technical": 0.15
+      }
+    },
+    {
+      "version": "v4.1",
+      "time": "2026-12-18 09:57:44",
+      "summary": "[东阳光] 复盘盈利(+1.33%, 账户贡献 +0.26%)，正向强化最高贡献因子 `technical` (+1.5%)。",
+      "weights": {
+        "macro": 0.2167,
+        "sentiment": 0.1773,
+        "industry": 0.2167,
+        "flow": 0.2267,
+        "technical": 0.1626
+      }
+    },
+    {
+      "version": "v4.0",
+      "time": "2026-12-17 15:46:20",
+      "summary": "升级至 ALPHA-SWING-CN v4.0：小资金稳健中短线(2~10日) + 每日大盘红绿灯开关(买/空仓直出) + 以损定仓 + 回撤自动熔断。",
+      "weights": {
+        "macro": 0.22,
+        "sentiment": 0.18,
+        "industry": 0.22,
+        "flow": 0.23,
+        "technical": 0.15
+      }
+    }
+  ],
+  "predictions": [
+    {
+      "id": "4dd1b039",
+      "created_at": "2026-12-17 16:22:04",
+      "symbol": "sh600673",
+      "code": "600673",
+      "name": "东阳光",
+      "pattern": "形态① 主线核心回踩低吸",
+      "entry_price": 21.78,
+      "target_price": 24.83,
+      "stop_price": 20.36,
+      "breakeven_trigger": 22.87,
+      "half_trim_trigger": 23.96,
+      "position_pct": 19.6,
+      "alpha_score": 72.3,
+      "grade": "A",
+      "regime": "M2 结构性慢牛/主线抱团",
+      "factor_scores": {
+        "macro": 65.9,
+        "sentiment": 78.1,
+        "industry": 79,
+        "flow": 61,
+        "technical": 82
+      },
+      "thesis": "形态① 主线核心回踩低吸 · S/A级 · 主线核心龙头",
+      "status": "SETTLED",
+      "exit_price": 22.07,
+      "return_pct": 1.33,
+      "account_impact_pct": 0.26,
+      "outcome": "WIN",
+      "attribution": "S1_RESONANCE",
+      "settled_at": "2026-12-18 09:57:44"
+    }
+  ],
+  "cash_days": [
+    {
+      "date": "2026-12-23",
+      "time": "15:43:09",
+      "reason": "挑战Day 0空仓避险：19.7°绝对冰点，4824只下跌(仅12.8%上涨)，中位数-2.43%，主力净流出-109.8亿",
+      "sh_chg": -0.68,
+      "sentiment_temp": 19.7
+    }
+  ]
+}

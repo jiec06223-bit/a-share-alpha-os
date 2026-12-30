@@ -1,0 +1,658 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A-Share Alpha OS v4.0 · 小资金稳健中短线每日筛选与自进化终端</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <!-- Sticky Top Command Header -->
+  <header class="topbar">
+    <div class="topbar-main">
+      <div class="brand">
+        <div class="brand-mark">α</div>
+        <div>
+          <div class="brand-title">
+            A-Share Alpha OS
+            <span id="versionBadge" class="pill pill-accent mono">v4.0</span>
+          </div>
+          <div class="brand-sub">小资金稳健中短线(2~10日) · 每日大盘开关 · 有机会买入 / 没机会空仓</div>
+        </div>
+      </div>
+
+      <div class="global-search">
+        <input id="globalSearchInput" type="text" placeholder="搜索代码/名称/拼音 (600519 / 宁德)" autocomplete="off" />
+        <button id="globalSearchBtn" class="search-btn" title="诊断该股">🔍</button>
+        <div id="searchDropdown" class="search-dropdown"></div>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-tab active" data-tab="dashboard">⚡ 每日筛选与大盘开关</button>
+        <button class="nav-tab" data-tab="stock">🎯 个股中短线打分</button>
+        <button class="nav-tab" data-tab="prompt">🧠 提示词工作台</button>
+        <button class="nav-tab" data-tab="evolution">🧬 持仓风控与进化</button>
+        <button class="nav-tab" data-tab="autoevo">🤖 AI自主模拟与进化</button>
+      </nav>
+
+      <div class="top-controls">
+        <span id="sessionBadge" class="pill"><span class="pulse-dot"></span><span id="sessionText">连接实时端口...</span></span>
+        <button id="autoRefreshBtn" class="btn btn-sm" title="自动刷新开关">自动刷新: 开 (<span id="refreshCountdown" class="mono">20</span>s)</button>
+        <button id="manualRefreshBtn" class="btn btn-sm btn-primary">↻ 刷新全市场</button>
+      </div>
+    </div>
+
+    <!-- Real-Time Core Indices Ticker Strip -->
+    <div class="ticker-strip">
+      <div id="indicesStrip" class="ticker-inner">
+        <div class="idx-chip"><span class="idx-name">正在拉取实时大盘指数与资金端口...</span></div>
+      </div>
+    </div>
+  </header>
+
+  <main class="main-wrap">
+    <!-- ==================== TAB 1: DAILY MARKET GATE & SWING FUNNEL ==================== -->
+    <section id="tab-dashboard" class="tab-panel active">
+      <!-- HERO: DAILY MASTER VERDICT BANNER (BUY vs CASH) -->
+      <div id="dailyVerdictBanner" class="verdict-banner">
+        <div class="verdict-top">
+          <div style="flex:1;min-width:280px;">
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <span id="gateLightPill" class="pill pill-accent">大盘开关检测中...</span>
+              <span id="breakerBannerPill" class="pill">风控检测中...</span>
+              <span id="gateMaxPosPill" class="pill pill-gold mono">允许总仓 --%</span>
+            </div>
+            <div id="verdictHeadline" class="verdict-headline">正在接入实时端口运行每日大盘门控与中短线漏斗筛选...</div>
+            <div id="verdictSubline" class="verdict-sub">系统正在实时校验指数趋势、主力资金流向、5500+股情绪宽度及小资金排雷规则...</div>
+          </div>
+
+          <!-- Small-Capital Config Bar -->
+          <div class="capital-bar">
+            <span>💰 小资金本金</span>
+            <input id="capitalWanInput" type="number" min="1" max="5000" step="1" value="10" />
+            <span>万</span>
+            <span style="margin-left:4px;">单笔最大亏</span>
+            <input id="maxRiskPctInput" type="number" min="0.5" max="3.5" step="0.5" value="2.0" style="width:52px;" />
+            <span>%</span>
+            <button id="saveCapitalBtn" class="btn btn-sm btn-gold">应用以损定仓</button>
+            <button id="logCashDayBtn" class="btn btn-sm" title="记录今日遵守纪律空仓避险">🛡️ 登记空仓避险日</button>
+          </div>
+        </div>
+
+        <!-- Gate Checklist & Funnel Counter Strip -->
+        <div id="funnelStrip" class="funnel-strip">
+          <div class="funnel-step">正在统计漏斗筛选结果...</div>
+        </div>
+
+        <!-- Direct BUY Picks OR Watchlist Pre-Sniper Pool -->
+        <div id="verdictPicksArea"></div>
+      </div>
+
+      <!-- LIVE OPEN HOLDINGS GUARD (Visible whenever user holds 1~3 stocks) -->
+      <div id="dashHoldingsCard" class="card mb-12" style="display:none;margin-bottom:16px;">
+        <div class="card-header">
+          <div class="card-title">🛡️ 当前中短线持仓实时盯盘哨兵（+5%移成本保本 · +10%减半锁利 · 破位止损）</div>
+          <button class="btn btn-sm" onclick="switchTab('evolution')">管理全部持仓与复盘 →</button>
+        </div>
+        <div id="dashHoldingsList"></div>
+      </div>
+
+      <div class="grid-3">
+        <!-- Card 1: Macro Regime & Gate -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🧭 每日大盘体制与资金动向</div>
+            <span id="regimeGatePill" class="pill pill-gold mono">门控 1.00x</span>
+          </div>
+          <div class="regime-hero">
+            <div>
+              <div class="card-sub">当前市场体制判定</div>
+              <div id="regimeName" class="regime-name">加载中...</div>
+              <div id="tacticalMode" class="card-sub" style="margin-top:3px;color:#cbd5e1;">--</div>
+            </div>
+            <div style="text-align:right;">
+              <div class="card-sub">总仓位天花板</div>
+              <div id="maxPosVal" class="mono" style="font-size:26px;font-weight:800;color:var(--gold);">--%</div>
+            </div>
+          </div>
+          <div class="pos-bar-track"><div id="maxPosBar" class="pos-bar-fill" style="width:0%"></div></div>
+
+          <div class="metric-grid">
+            <div class="metric-box">
+              <div class="metric-label">预测全日成交额 / 实时</div>
+              <div id="turnoverVal" class="metric-val mono">--</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">头部行业主力净流向</div>
+              <div id="netFlowVal" class="metric-val mono">--</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">大小盘风格剪刀差</div>
+              <div id="styleSpreadVal" class="metric-val">--</div>
+            </div>
+            <div class="metric-box">
+              <div class="metric-label">国家队宽基ETF监控</div>
+              <div id="etfWatchVal" class="metric-val">--</div>
+            </div>
+          </div>
+          <div id="macroAlerts"></div>
+        </div>
+
+        <!-- Card 2: 7-Stage Sentiment Thermometer -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🌡️ A股七阶段情绪周期监测</div>
+            <span id="phaseBadge" class="pill pill-accent">--</span>
+          </div>
+          <div class="sentiment-top">
+            <div class="gauge-box">
+              <svg id="sentimentGaugeSvg" viewBox="0 0 120 92" width="118" height="92"></svg>
+            </div>
+            <div style="flex:1;min-width:0;">
+              <div id="phaseAdvice" style="font-size:12.5px;color:#dbeafe;line-height:1.5;">正在计算全市场5500+只股票实时宽度...</div>
+              <div class="metric-grid" style="margin-top:8px;">
+                <div class="metric-box">
+                  <div class="metric-label">涨停 / 跌停 (非ST)</div>
+                  <div id="limitRatioVal" class="metric-val mono">--</div>
+                </div>
+                <div class="metric-box">
+                  <div class="metric-label">全市场中位数 / 涨跌超5%</div>
+                  <div id="medianTailVal" class="metric-val mono">--</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div id="phaseStepper" class="phase-strip"></div>
+
+          <div style="margin-top:12px;">
+            <div style="display:flex;justify-content:space-between;font-size:11.5px;">
+              <span id="breadthUpLbl" class="up mono">上涨 --</span>
+              <span id="breadthFlatLbl" class="flat mono">平盘 --</span>
+              <span id="breadthDownLbl" class="down mono">下跌 --</span>
+            </div>
+            <div class="breadth-bar">
+              <div id="breadthUpBar" class="breadth-up" style="width:50%"></div>
+              <div id="breadthFlatBar" class="breadth-flat" style="width:2%"></div>
+              <div id="breadthDownBar" class="breadth-down" style="width:48%"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Card 3: Full Funnel Candidate Radar -->
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">📡 全市场中短线漏斗候选排序</div>
+            <button id="rescanRadarBtn" class="btn btn-sm">↻ 重新筛选</button>
+          </div>
+          <div class="card-sub mb-12">自动拉取主力净流入前排与热点主线核心，实时跑 ALPHA-SWING-CN 五维评分 + 排雷排序。</div>
+          <div id="radarList" class="radar-list">
+            <div class="alert-chip alert-info">正在并发运行全市场中短线筛选漏斗...</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Second Row: Sectors / Flows + 7x24 News Telegraph -->
+      <div class="grid-12 mt-16">
+        <div class="card col-7">
+          <div class="card-header" style="flex-wrap:wrap;">
+            <div class="card-title">🔥 行业真主线 · 题材热度 · 主力资金动向</div>
+            <div id="marketSubTabs" class="sub-tabs">
+              <button class="sub-tab active" data-sub="industries">领涨行业</button>
+              <button class="sub-tab" data-sub="concepts">概念风口</button>
+              <button class="sub-tab" data-sub="sector_flow">行业主力流向</button>
+              <button class="sub-tab" data-sub="stock_flow">个股主力净流入</button>
+              <button class="sub-tab" data-sub="gainers">涨停/领涨先锋</button>
+              <button class="sub-tab" data-sub="losers">跌停/亏钱效应</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead id="marketTableHead"></thead>
+              <tbody id="marketTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card col-5">
+          <div class="card-header">
+            <div class="card-title">📰 7×24 实时财讯电报与催化监测</div>
+            <div id="newsBiasBadges" style="display:flex;gap:6px;"></div>
+          </div>
+          <div id="newsFeedList" class="news-list">
+            <div class="alert-chip alert-info">正在连接新浪7x24实时财经电报...</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: INDIVIDUAL STOCK SWING SCANNER ==================== -->
+    <section id="tab-stock" class="tab-panel">
+      <div class="stock-toolbar">
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="stockDirectInput" type="text" placeholder="输入6位代码或简称 (如 600519 / 300750)" style="width:240px;padding:8px 12px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-input);color:#fff;outline:none;" />
+          <button id="stockAnalyzeBtn" class="btn btn-primary">🎯 运行中短线深度诊断</button>
+        </div>
+        <div id="hotQuickChips" class="quick-chips"></div>
+      </div>
+
+      <div id="stockContent">
+        <div class="card">
+          <div class="stock-hero">
+            <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+              <div id="stockScoreCircle" class="score-circle">
+                <div id="stockScoreNum" class="score-circle-num mono">--</div>
+                <div id="stockGradeLbl" class="score-circle-lbl">等级 --</div>
+              </div>
+              <div>
+                <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+                  <h2 id="stockTitle" style="font-size:22px;font-weight:800;">请选择或搜索一只A股标的</h2>
+                  <span id="stockPatternPill" class="pill pill-gold">--</span>
+                  <span id="stockEcoRole" class="pill pill-accent">--</span>
+                  <span id="stockVpPattern" class="pill pill-purple">--</span>
+                </div>
+                <div style="display:flex;align-items:baseline;gap:14px;margin-top:6px;flex-wrap:wrap;">
+                  <span id="stockPriceBig" class="stock-price-big mono">--</span>
+                  <span id="stockChgBig" class="mono" style="font-size:16px;font-weight:700;">--</span>
+                  <span id="stockVerdictText" style="font-size:13.5px;font-weight:600;color:#e2e8f0;">--</span>
+                </div>
+                <div id="stockQuickStats" class="card-sub mono" style="margin-top:5px;">--</div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button id="logPredictionBtn" class="btn btn-gold">＋ 买入建仓并开启实时盯盘</button>
+              <button id="injectStockPromptBtn" class="btn btn-primary">⚡ 注入此股实时数据生成提示词</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- K-Line + 5-Factor Radar & Minefield Audit -->
+        <div class="grid-12 mt-16">
+          <div class="card col-7">
+            <div class="card-header">
+              <div class="card-title">📈 60日 K线 · 均线 · 紧止损 / +5%保本 / 目标位战术图</div>
+              <div id="klineHoverInfo" class="card-sub mono">移动鼠标查看日K详情</div>
+            </div>
+            <div class="kline-wrap">
+              <canvas id="klineCanvas" class="kline-canvas"></canvas>
+            </div>
+            <div id="techIndicatorsStrip" class="metric-grid" style="grid-template-columns:repeat(4,1fr);margin-top:12px;"></div>
+          </div>
+
+          <div class="card col-5">
+            <div class="card-header">
+              <div class="card-title">🛡️ ALPHA-SWING-CN 五维打分与小资金排雷审计</div>
+              <span id="mineBadge" class="pill pill-down">排雷通过</span>
+            </div>
+            <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px;">
+              <svg id="radarSvg" viewBox="0 0 210 175" width="185" height="155" style="flex-shrink:0;"></svg>
+              <div id="mineAuditList" style="flex:1;min-width:0;"></div>
+            </div>
+            <div id="factorBarsContainer"></div>
+          </div>
+        </div>
+
+        <!-- Risk-Based Trading Plan + Next-Day T+1 3-Scenario Playbook + Order Book -->
+        <div class="grid-12 mt-16">
+          <div class="card col-8">
+            <div class="card-header">
+              <div class="card-title">📋 小资金中短线交易计划卡（以损定仓≤总资金2% · +5%保本 · +10%减半）</div>
+              <span id="evBadge" class="pill pill-gold mono">EV --</span>
+            </div>
+            <div id="tradingPlanGrid" class="plan-grid"></div>
+            <div id="t1PlaybookBox" class="playbook-grid"></div>
+            <div id="invalidationBox" class="mt-12"></div>
+          </div>
+
+          <div class="card col-4">
+            <div class="card-header">
+              <div class="card-title">📊 实时五档盘口与主力资金</div>
+              <span id="weibiBadge" class="pill mono">委比 --</span>
+            </div>
+            <div id="orderBookBox" class="orderbook-grid"></div>
+            <div id="moneyflowDetailBox" class="mt-12"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: MASTER PROMPT STUDIO (v4.0) ==================== -->
+    <section id="tab-prompt" class="tab-panel">
+      <div class="grid-12">
+        <div class="card col-4">
+          <div class="card-header">
+            <div class="card-title">🎛️ v4.0 提示词实时装配台</div>
+            <span id="promptVerBadge" class="pill pill-accent mono">v4.0</span>
+          </div>
+          <div class="prompt-controls">
+            <div>
+              <div class="metric-label" style="margin-bottom:6px;">1. 选择每日实战窗口指令</div>
+              <div id="promptModeBtns" class="sub-tabs" style="gap:6px;">
+                <button class="sub-tab active" data-mode="scan_now">/盘中实时扫描</button>
+                <button class="sub-tab" data-mode="morning_0920">/0920竞价定调</button>
+                <button class="sub-tab" data-mode="tail_1430">/1430尾盘决策</button>
+                <button class="sub-tab" data-mode="stock">/个股深度打分</button>
+                <button class="sub-tab" data-mode="holdings">/持仓急诊</button>
+                <button class="sub-tab" data-mode="review_1505">/1505复盘进化</button>
+              </div>
+            </div>
+
+            <div>
+              <div class="metric-label" style="margin-bottom:6px;">2. 小资金风控档位</div>
+              <select id="promptStyleSelect" style="width:100%;padding:8px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-input);color:#fff;">
+                <option value="swing_steady">小资金稳健中短线(2~10日) · 默认推荐</option>
+                <option value="fast_sniper">机会闪电快攻 · 冰点首日与20cm先锋</option>
+                <option value="ultra_safe">极度防守保本 · 仅绿灯大容量回踩</option>
+              </select>
+            </div>
+
+            <div>
+              <div class="metric-label" style="margin-bottom:6px;">3. 实时端口数据与进化补丁注入</div>
+              <label class="toggle-row">
+                <input id="chkLiveMarket" type="checkbox" checked />
+                注入大盘红绿灯开关、主力资金、漏斗精选与当前持仓
+              </label>
+              <label class="toggle-row" style="margin-top:6px;">
+                <input id="chkPatches" type="checkbox" checked />
+                同步账户本金配置、进化权重与错题本补丁
+              </label>
+              <label class="toggle-row" style="margin-top:6px;">
+                <input id="chkInjectStock" type="checkbox" />
+                同时注入指定个股的实时定量数据快照：
+              </label>
+              <input id="promptStockCode" type="text" placeholder="输入股票代码 (如 002432 / 300308)" style="margin-top:6px;width:100%;padding:7px 10px;border-radius:8px;border:1px solid var(--border-strong);background:var(--bg-input);color:#fff;" />
+            </div>
+
+            <div style="display:flex;flex-direction:column;gap:8px;margin-top:6px;">
+              <button id="compilePromptBtn" class="btn btn-primary">⚡ 重新编译并注入最新实时行情</button>
+              <button id="copyPromptBtn" class="btn btn-danger">📋 一键复制完整提示词（直接贴给任意AI）</button>
+              <a href="/api/prompt/download" class="btn" style="text-decoration:none;">⬇ 下载纯净版 v4.0 Master Prompt (.md)</a>
+            </div>
+
+            <div class="alert-chip alert-info">
+              💡 <b>最佳用法</b>：每天 09:20、盘中、14:30 或 15:05 点击对应指令并复制，直接发给 AI 即可基于此刻真实大盘开关、资金流和你的小资金账户参数输出买入/空仓决策！
+            </div>
+          </div>
+        </div>
+
+        <div class="card col-8">
+          <div class="card-header">
+            <div class="card-title">📜 实时编译后的 ALPHA-SWING-CN v4.0 超级提示词</div>
+            <span id="promptStatsBadge" class="pill mono">-- 字符 / ~-- tokens</span>
+          </div>
+          <textarea id="promptEditor" class="prompt-editor" spellcheck="false" readonly></textarea>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: HOLDINGS GUARD, BREAKER & EVOLUTION LAB ==================== -->
+    <section id="tab-evolution" class="tab-panel">
+      <div id="evoKpiStrip" class="kpi-strip"></div>
+
+      <!-- Active Guarded Holdings Section -->
+      <div class="card mt-16">
+        <div class="card-header">
+          <div class="card-title">🛡️ 当前中短线持仓实时盯盘哨兵（聚焦 1～3 只）</div>
+          <button id="openManualPredBtn" class="btn btn-sm btn-gold">＋ 手动登记建仓标的</button>
+        </div>
+        <div id="evoOpenHoldingsArea"></div>
+      </div>
+
+      <div class="grid-12 mt-16">
+        <!-- Weight Tuner & Patches -->
+        <div class="card col-5">
+          <div class="card-header">
+            <div class="card-title">⚖️ ALPHA-SWING-CN 五因子权重实验室</div>
+            <span id="evoVersionPill" class="pill pill-accent mono">v4.0</span>
+          </div>
+          <div class="card-sub mb-12">默认小资金稳健中短线权重：大盘22% / 情绪18% / 主线22% / 资金23% / 技术15%。实盘结算后自动进化微调。</div>
+
+          <div class="slider-row">
+            <span>🧭 大盘体制门控</span>
+            <input id="w_macro" type="range" min="10" max="35" step="1" value="22" />
+            <span id="w_macro_val" class="mono" style="text-align:right;font-weight:700;">22%</span>
+          </div>
+          <div class="slider-row">
+            <span>🌡️ 市场与个股情绪</span>
+            <input id="w_sentiment" type="range" min="10" max="35" step="1" value="18" />
+            <span id="w_sentiment_val" class="mono" style="text-align:right;font-weight:700;">18%</span>
+          </div>
+          <div class="slider-row">
+            <span>🔥 行业主线与景气</span>
+            <input id="w_industry" type="range" min="10" max="35" step="1" value="22" />
+            <span id="w_industry_val" class="mono" style="text-align:right;font-weight:700;">22%</span>
+          </div>
+          <div class="slider-row">
+            <span>💰 主力资金与盘口</span>
+            <input id="w_flow" type="range" min="10" max="35" step="1" value="23" />
+            <span id="w_flow_val" class="mono" style="text-align:right;font-weight:700;">23%</span>
+          </div>
+          <div class="slider-row">
+            <span>📐 中短线技术安全</span>
+            <input id="w_technical" type="range" min="10" max="35" step="1" value="15" />
+            <span id="w_technical_val" class="mono" style="text-align:right;font-weight:700;">15%</span>
+          </div>
+
+          <div style="display:flex;gap:8px;margin-top:12px;">
+            <button id="saveWeightsBtn" class="btn btn-primary" style="flex:1;">💾 保存权重并升级算法版本</button>
+            <button id="resetWeightsBtn" class="btn">↺ 恢复 v4.0 基线</button>
+          </div>
+
+          <div class="mt-16">
+            <div class="card-title" style="margin-bottom:8px;">🧩 已固化错题本铁律（自动同步至提示词）</div>
+            <div id="patchesList"></div>
+          </div>
+        </div>
+
+        <!-- Settled Ledger, Cash-Days & Changelog -->
+        <div class="card col-7">
+          <div class="card-header">
+            <div class="card-title">📒 历史复盘账本与自进化日志</div>
+            <span id="cashDaysPill" class="pill pill-down mono">空仓避险 0 天</span>
+          </div>
+          <div class="table-scroll" style="max-height:260px;">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>时间 / 标的 / 形态</th>
+                  <th>初始分</th>
+                  <th>成本 → 止损 / 目标</th>
+                  <th>状态 / 实盘收益</th>
+                  <th>操作</th>
+                </tr>
+              </thead>
+              <tbody id="predictionsBody"></tbody>
+            </table>
+          </div>
+
+          <div class="mt-16">
+            <div class="card-title" style="margin-bottom:8px;">🧬 算法进化日志（Version Changelog）</div>
+            <div id="changelogList" style="max-height:200px;overflow-y:auto;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- ==================== TAB 5: AUTONOMOUS SELF-EVOLVING AI TRADER ==================== -->
+    <section id="tab-autoevo" class="tab-panel">
+      <div id="autoEvoKpiStrip" class="kpi-strip"></div>
+
+      <!-- Storage Path & Status Bar -->
+      <div class="alert-chip alert-info mt-12" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <span>💾 <b>全部持久化数据已锚定至 E 盘：</b><span id="evoStorageRoot" class="mono">E:\A-Share-Alpha-OS\evolution</span> ｜ 每日三时段自主运行：09:40 盯盘 / 14:35 尾盘决策 / 15:20 复盘重写提示词（自由无限制进化）</span>
+        <button id="refreshAutoEvoBtn" class="btn btn-sm btn-primary">↻ 刷新自主模拟与进化树</button>
+      </div>
+
+      <!-- Dual Charts: 6-Month Pre-Evolution vs Live ¥100k Equity -->
+      <div class="grid-2 mt-16">
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">🚀 6个月真实历史加速预进化曲线（Gen 1 基线 vs 冠军 vs 沪深300）</div>
+            <span id="btBadge" class="pill pill-accent mono">--</span>
+          </div>
+          <div class="evo-chart-box">
+            <canvas id="btCurveCanvas" class="evo-chart-canvas"></canvas>
+          </div>
+          <div class="table-scroll mt-12" style="max-height:175px;">
+            <table class="data-table">
+              <thead>
+                <tr><th>代数</th><th>策略突变方向</th><th>6月收益</th><th>超额Alpha</th><th>胜率 / 盈亏比</th><th>最大回撤</th><th>状态</th></tr>
+              </thead>
+              <tbody id="btGenTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <div class="card-title">💹 实盘模拟 ¥100,000 净值曲线（vs 沪深300）</div>
+            <span id="liveSimBadge" class="pill pill-gold mono">--</span>
+          </div>
+          <div class="evo-chart-box">
+            <canvas id="liveCurveCanvas" class="evo-chart-canvas"></canvas>
+          </div>
+          <div class="mt-12">
+            <div class="card-title" style="font-size:13px;margin-bottom:6px;">📌 当前 AI 自主模拟持仓（严格 T+1 / 100股整数手）</div>
+            <div id="simOpenPosList"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Executed Simulated Trades & Shadow Decisions -->
+      <div class="grid-12 mt-16">
+        <div class="card col-8">
+          <div class="card-header">
+            <div class="card-title">📜 自主模拟成交流水（含真实万2.5佣金 + 千0.5印花税）</div>
+            <span id="simFeesBadge" class="pill mono">累计手续费 ¥0.00</span>
+          </div>
+          <div class="table-scroll" style="max-height:240px;">
+            <table class="data-table">
+              <thead>
+                <tr><th>日期 / 代数</th><th>方向</th><th>标的</th><th>成交价 / 股数</th><th>手续费</th><th>已实现盈亏</th><th>决策依据</th></tr>
+              </thead>
+              <tbody id="simTradesBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card col-4">
+          <div class="card-header">
+            <div class="card-title">👁️ 影子决策（空仓避险 vs 踏空复盘）</div>
+            <span id="shadowStatsBadge" class="pill mono">避险0 / 踏空0</span>
+          </div>
+          <div id="shadowList" class="table-scroll" style="max-height:240px;"></div>
+        </div>
+      </div>
+
+      <!-- Prompt Evolution Tree & Diff Viewer -->
+      <div class="card mt-16">
+        <div class="card-header">
+          <div class="card-title">🌳 提示词自主进化树（Gen 1 → Gen N · 逐代自由改写历史与回滚）</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button id="copyGenPromptBtn" class="btn btn-sm btn-primary">📋 复制当前查看代数提示词</button>
+            <button id="rollbackGenBtn" class="btn btn-sm btn-gold">↺ 回滚激活至此代</button>
+          </div>
+        </div>
+        <div class="evo-tree-layout">
+          <div id="genTimeline" class="gen-timeline"></div>
+          <div>
+            <div id="genDetailHeader" class="metric-box mb-12"></div>
+            <div class="sub-tabs mb-12" id="genViewTabs">
+              <button class="sub-tab active" data-gview="prompt">完整提示词全文</button>
+              <button class="sub-tab" data-gview="diff">与上一代 Diff 对比</button>
+              <button class="sub-tab" data-gview="lessons">经验教训与参数</button>
+            </div>
+            <div id="genPromptViewer" class="gen-prompt-viewer"></div>
+            <div id="genDiffViewer" class="diff-box" style="display:none;"></div>
+            <div id="genLessonsViewer" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Autonomous Journals -->
+      <div class="card mt-16">
+        <div class="card-header">
+          <div class="card-title">📓 每日 AI 自主复盘日记</div>
+          <select id="journalSelect" style="padding:5px 10px;border-radius:7px;border:1px solid var(--border-strong);background:var(--bg-input);color:#fff;font-family:var(--mono);"></select>
+        </div>
+        <div id="journalViewer" class="journal-viewer">暂无复盘日记</div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer-disclaimer">
+    <span>A-Share Alpha OS v4.0 (ALPHA-SWING-CN) · 实时端口：腾讯财经 & 新浪财经公开接口（本地计算与持久化进化）</span>
+    <span>风控提示：本系统通过大盘红绿灯开关、小资金排雷、以损定仓(≤2%)与持续复盘系统性提高胜率与盈亏比；市场存在不可预测风险，请严格遵守空仓与止损纪律。</span>
+  </footer>
+
+  <!-- Settle & Evolve Modal -->
+  <div id="settleModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-header">
+        <div class="card-title">🧬 实盘结算并触发算法自进化</div>
+        <button id="closeSettleModal" class="btn btn-sm">✕</button>
+      </div>
+      <div id="settleTargetSummary" class="alert-chip alert-info mb-12"></div>
+      <input type="hidden" id="settlePredId" />
+      <div class="form-group">
+        <label>卖出结算价（留空或填 0 将自动拉取该股此刻最新实盘现价）</label>
+        <input id="settleExitPrice" type="number" step="0.01" placeholder="留空自动取最新实盘现价" />
+      </div>
+      <div class="form-group">
+        <label>六维归因定位（系统据此微调对应因子权重并写入错题本补丁）</label>
+        <select id="settleAttribution">
+          <option value="S1_RESONANCE">S1 中短线共振逻辑兑现（盈利正向强化）</option>
+          <option value="E1_MACRO">E1 大盘门控误判（应空仓未空仓）</option>
+          <option value="E2_SENTIMENT">E2 情绪周期错位（高潮追高/退潮接刀）</option>
+          <option value="E3_INDUSTRY">E3 行业伪主线/量化一日游</option>
+          <option value="E4_FLOW">E4 资金假突破/量化早盘诱多</option>
+          <option value="E5_TECH">E5 买点乖离过高/位置欠佳</option>
+          <option value="E6_MINE">E6 排雷盲区/止损纪律失守</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>自定义复盘铁律补丁（可选，永久写入后续提示词）</label>
+        <textarea id="settleCustomNote" rows="2" placeholder="例：下次大盘缩量且主力净流出时，14:30尾盘也宁可空仓不硬买..."></textarea>
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button id="cancelSettleBtn" class="btn">取消</button>
+        <button id="confirmSettleBtn" class="btn btn-primary">⚡ 结算并进化算法版本</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manual Add Holding Modal -->
+  <div id="manualPredModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-header">
+        <div class="card-title">＋ 手动登记中短线建仓标的</div>
+        <button id="closeManualPredModal" class="btn btn-sm">✕</button>
+      </div>
+      <div class="form-group">
+        <label>股票代码或名称（如 002432）</label>
+        <input id="manualCode" type="text" placeholder="002432" />
+      </div>
+      <div class="form-group">
+        <label>实际买入成本价（留空则自动使用此刻实时现价）</label>
+        <input id="manualEntryPrice" type="number" step="0.01" placeholder="留空自动取实时现价" />
+      </div>
+      <div class="form-group">
+        <label>仓位占比 %（默认 25%）</label>
+        <input id="manualPosPct" type="number" step="1" value="25" />
+      </div>
+      <div class="form-group">
+        <label>核心逻辑备注</label>
+        <input id="manualThesis" type="text" placeholder="形态① 主线核心回踩5日线低吸" />
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button id="cancelManualPredBtn" class="btn">取消</button>
+        <button id="confirmManualPredBtn" class="btn btn-gold">确认登记并开启实时盯盘</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

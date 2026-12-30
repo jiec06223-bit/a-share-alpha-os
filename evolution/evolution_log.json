@@ -1,0 +1,1966 @@
+{
+  "active_gen": 7,
+  "updated_at": "2026-12-30 11:19:14",
+  "backtest_summary": {
+    "completed_at": "2026-12-25 18:03:21",
+    "universe_size": 36,
+    "test_start": "2026-06-18",
+    "test_end": "2026-12-25",
+    "test_days": 130,
+    "baseline_gen": 1,
+    "baseline_return_pct": -17.59,
+    "champion_gen": 3,
+    "champion_style": "冰点修复可提前出击",
+    "champion_return_pct": -11.19,
+    "champion_alpha_pct": 9.83,
+    "champion_win_rate_pct": 35.9,
+    "champion_profit_factor": 0.58,
+    "champion_max_dd_pct": -11.19,
+    "champion_trades": 39,
+    "hs300_return_pct": -21.02,
+    "improvement_pct": 6.4,
+    "generations_table": [
+      {
+        "gen_id": 1,
+        "style_name": "稳健趋势回踩基线（v4.0原始规则）",
+        "kept": true,
+        "total_return_pct": -17.59,
+        "alpha_vs_hs300_pct": 3.43,
+        "win_rate_pct": 25.0,
+        "profit_factor": 0.38,
+        "max_drawdown_pct": -18.66,
+        "trade_count": 28,
+        "cash_ratio_pct": 26.9,
+        "fitness_score": -37.6
+      },
+      {
+        "gen_id": 2,
+        "style_name": "低吸宽容+去硬顶止盈",
+        "kept": false,
+        "total_return_pct": -19.25,
+        "alpha_vs_hs300_pct": 1.77,
+        "win_rate_pct": 23.3,
+        "profit_factor": 0.36,
+        "max_drawdown_pct": -19.49,
+        "trade_count": 30,
+        "cash_ratio_pct": 30.0,
+        "fitness_score": -41.67
+      },
+      {
+        "gen_id": 3,
+        "style_name": "冰点修复可提前出击",
+        "kept": true,
+        "total_return_pct": -11.19,
+        "alpha_vs_hs300_pct": 9.83,
+        "win_rate_pct": 35.9,
+        "profit_factor": 0.58,
+        "max_drawdown_pct": -11.19,
+        "trade_count": 39,
+        "cash_ratio_pct": 0.8,
+        "fitness_score": -17.62
+      },
+      {
+        "gen_id": 4,
+        "style_name": "长波段截断亏损(7%/18日)",
+        "kept": false,
+        "total_return_pct": -11.46,
+        "alpha_vs_hs300_pct": 9.56,
+        "win_rate_pct": 40.0,
+        "profit_factor": 0.48,
+        "max_drawdown_pct": -13.72,
+        "trade_count": 20,
+        "cash_ratio_pct": 0.8,
+        "fitness_score": -19.99
+      },
+      {
+        "gen_id": 5,
+        "style_name": "单票重击狙击(1只/各55%)",
+        "kept": false,
+        "total_return_pct": -15.02,
+        "alpha_vs_hs300_pct": 6.0,
+        "win_rate_pct": 31.2,
+        "profit_factor": 0.39,
+        "max_drawdown_pct": -17.38,
+        "trade_count": 16,
+        "cash_ratio_pct": 43.8,
+        "fitness_score": -30.96
+      },
+      {
+        "gen_id": 6,
+        "style_name": "资金量价绝对主导",
+        "kept": false,
+        "total_return_pct": -14.1,
+        "alpha_vs_hs300_pct": 6.92,
+        "win_rate_pct": 35.0,
+        "profit_factor": 0.52,
+        "max_drawdown_pct": -14.12,
+        "trade_count": 40,
+        "cash_ratio_pct": 1.5,
+        "fitness_score": -25.73
+      }
+    ],
+    "curves": [
+      {
+        "date": "2026-06-18",
+        "gen1_equity": 99915.57,
+        "champion_equity": 99915.57,
+        "hs300_equity": 100000.0,
+        "gen1_pct": -0.08,
+        "champion_pct": -0.08,
+        "hs300_pct": 0.0
+      },
+      {
+        "date": "2026-06-22",
+        "gen1_equity": 98386.49,
+        "champion_equity": 98386.49,
+        "hs300_equity": 102389.1,
+        "gen1_pct": -1.61,
+        "champion_pct": -1.61,
+        "hs300_pct": 2.39
+      },
+      {
+        "date": "2026-06-23",
+        "gen1_equity": 95699.57,
+        "champion_equity": 95667.3,
+        "hs300_equity": 99550.55,
+        "gen1_pct": -4.3,
+        "champion_pct": -4.33,
+        "hs300_pct": -0.45
+      },
+      {
+        "date": "2026-06-24",
+        "gen1_equity": 96061.87,
+        "champion_equity": 95358.54,
+        "hs300_equity": 100028.74,
+        "gen1_pct": -3.94,
+        "champion_pct": -4.64,
+        "hs300_pct": 0.03
+      },
+      {
+        "date": "2026-06-25",
+        "gen1_equity": 97820.87,
+        "champion_equity": 97117.54,
+        "hs300_equity": 101588.55,
+        "gen1_pct": -2.18,
+        "champion_pct": -2.88,
+        "hs300_pct": 1.59
+      },
+      {
+        "date": "2026-06-26",
+        "gen1_equity": 94658.87,
+        "champion_equity": 93955.54,
+        "hs300_equity": 98515.06,
+        "gen1_pct": -5.34,
+        "champion_pct": -6.04,
+        "hs300_pct": -1.48
+      },
+      {
+        "date": "2026-06-29",
+        "gen1_equity": 98179.87,
+        "champion_equity": 97476.54,
+        "hs300_equity": 99702.93,
+        "gen1_pct": -1.82,
+        "champion_pct": -2.52,
+        "hs300_pct": -0.3
+      },
+      {
+        "date": "2026-06-30",
+        "gen1_equity": 97245.63,
+        "champion_equity": 96542.3,
+        "hs300_equity": 100765.54,
+        "gen1_pct": -2.75,
+        "champion_pct": -3.46,
+        "hs300_pct": 0.77
+      },
+      {
+        "date": "2026-07-01",
+        "gen1_equity": 95302.78,
+        "champion_equity": 94599.45,
+        "hs300_equity": 100351.71,
+        "gen1_pct": -4.7,
+        "champion_pct": -5.4,
+        "hs300_pct": 0.35
+      },
+      {
+        "date": "2026-07-02",
+        "gen1_equity": 94193.78,
+        "champion_equity": 93490.45,
+        "hs300_equity": 97383.44,
+        "gen1_pct": -5.81,
+        "champion_pct": -6.51,
+        "hs300_pct": -2.62
+      },
+      {
+        "date": "2026-07-03",
+        "gen1_equity": 95132.78,
+        "champion_equity": 94429.45,
+        "hs300_equity": 97987.9,
+        "gen1_pct": -4.87,
+        "champion_pct": -5.57,
+        "hs300_pct": -2.01
+      },
+      {
+        "date": "2026-07-06",
+        "gen1_equity": 95318.82,
+        "champion_equity": 94615.5,
+        "hs300_equity": 97984.46,
+        "gen1_pct": -4.68,
+        "champion_pct": -5.38,
+        "hs300_pct": -2.02
+      },
+      {
+        "date": "2026-07-07",
+        "gen1_equity": 95000.82,
+        "champion_equity": 94297.5,
+        "hs300_equity": 96977.9,
+        "gen1_pct": -5.0,
+        "champion_pct": -5.7,
+        "hs300_pct": -3.02
+      },
+      {
+        "date": "2026-07-08",
+        "gen1_equity": 97322.84,
+        "champion_equity": 96619.51,
+        "hs300_equity": 96234.62,
+        "gen1_pct": -2.68,
+        "champion_pct": -3.38,
+        "hs300_pct": -3.77
+      },
+      {
+        "date": "2026-07-09",
+        "gen1_equity": 99104.93,
+        "champion_equity": 98401.6,
+        "hs300_equity": 98678.77,
+        "gen1_pct": -0.9,
+        "champion_pct": -1.6,
+        "hs300_pct": -1.32
+      },
+      {
+        "date": "2026-07-10",
+        "gen1_equity": 99844.93,
+        "champion_equity": 99141.6,
+        "hs300_equity": 96745.79,
+        "gen1_pct": -0.16,
+        "champion_pct": -0.86,
+        "hs300_pct": -3.25
+      },
+      {
+        "date": "2026-07-13",
+        "gen1_equity": 98892.93,
+        "champion_equity": 98189.6,
+        "hs300_equity": 95017.4,
+        "gen1_pct": -1.11,
+        "champion_pct": -1.81,
+        "hs300_pct": -4.98
+      },
+      {
+        "date": "2026-07-14",
+        "gen1_equity": 97758.93,
+        "champion_equity": 97055.6,
+        "hs300_equity": 97063.7,
+        "gen1_pct": -2.24,
+        "champion_pct": -2.94,
+        "hs300_pct": -2.94
+      },
+      {
+        "date": "2026-07-15",
+        "gen1_equity": 99502.93,
+        "champion_equity": 98799.6,
+        "hs300_equity": 96867.01,
+        "gen1_pct": -0.5,
+        "champion_pct": -1.2,
+        "hs300_pct": -3.13
+      },
+      {
+        "date": "2026-07-16",
+        "gen1_equity": 99108.93,
+        "champion_equity": 98405.6,
+        "hs300_equity": 95079.12,
+        "gen1_pct": -0.89,
+        "champion_pct": -1.59,
+        "hs300_pct": -4.92
+      },
+      {
+        "date": "2026-07-17",
+        "gen1_equity": 95938.01,
+        "champion_equity": 95234.68,
+        "hs300_equity": 91652.5,
+        "gen1_pct": -4.06,
+        "champion_pct": -4.77,
+        "hs300_pct": -8.35
+      },
+      {
+        "date": "2026-07-20",
+        "gen1_equity": 97366.01,
+        "champion_equity": 96626.42,
+        "hs300_equity": 93053.26,
+        "gen1_pct": -2.63,
+        "champion_pct": -3.37,
+        "hs300_pct": -6.95
+      },
+      {
+        "date": "2026-07-21",
+        "gen1_equity": 96982.01,
+        "champion_equity": 97167.78,
+        "hs300_equity": 95904.77,
+        "gen1_pct": -3.02,
+        "champion_pct": -2.83,
+        "hs300_pct": -4.1
+      },
+      {
+        "date": "2026-07-22",
+        "gen1_equity": 97258.01,
+        "champion_equity": 97939.78,
+        "hs300_equity": 95459.77,
+        "gen1_pct": -2.74,
+        "champion_pct": -2.06,
+        "hs300_pct": -4.54
+      },
+      {
+        "date": "2026-07-23",
+        "gen1_equity": 96912.37,
+        "champion_equity": 98032.54,
+        "hs300_equity": 95677.51,
+        "gen1_pct": -3.09,
+        "champion_pct": -1.97,
+        "hs300_pct": -4.32
+      },
+      {
+        "date": "2026-07-24",
+        "gen1_equity": 96912.37,
+        "champion_equity": 97012.54,
+        "hs300_equity": 94082.69,
+        "gen1_pct": -3.09,
+        "champion_pct": -2.99,
+        "hs300_pct": -5.92
+      },
+      {
+        "date": "2026-07-27",
+        "gen1_equity": 96912.37,
+        "champion_equity": 97560.54,
+        "hs300_equity": 95160.07,
+        "gen1_pct": -3.09,
+        "champion_pct": -2.44,
+        "hs300_pct": -4.84
+      },
+      {
+        "date": "2026-07-28",
+        "gen1_equity": 96912.37,
+        "champion_equity": 97816.54,
+        "hs300_equity": 92470.45,
+        "gen1_pct": -3.09,
+        "champion_pct": -2.18,
+        "hs300_pct": -7.53
+      },
+      {
+        "date": "2026-07-29",
+        "gen1_equity": 96912.37,
+        "champion_equity": 98466.54,
+        "hs300_equity": 93092.52,
+        "gen1_pct": -3.09,
+        "champion_pct": -1.53,
+        "hs300_pct": -6.91
+      },
+      {
+        "date": "2026-07-30",
+        "gen1_equity": 96912.37,
+        "champion_equity": 99220.54,
+        "hs300_equity": 92069.77,
+        "gen1_pct": -3.09,
+        "champion_pct": -0.78,
+        "hs300_pct": -7.93
+      },
+      {
+        "date": "2026-07-31",
+        "gen1_equity": 96912.37,
+        "champion_equity": 98606.54,
+        "hs300_equity": 92848.47,
+        "gen1_pct": -3.09,
+        "champion_pct": -1.39,
+        "hs300_pct": -7.15
+      },
+      {
+        "date": "2026-08-03",
+        "gen1_equity": 96912.37,
+        "champion_equity": 99288.54,
+        "hs300_equity": 91937.43,
+        "gen1_pct": -3.09,
+        "champion_pct": -0.71,
+        "hs300_pct": -8.06
+      },
+      {
+        "date": "2026-08-04",
+        "gen1_equity": 96912.37,
+        "champion_equity": 98412.22,
+        "hs300_equity": 93106.08,
+        "gen1_pct": -3.09,
+        "champion_pct": -1.59,
+        "hs300_pct": -6.89
+      },
+      {
+        "date": "2026-08-05",
+        "gen1_equity": 96829.5,
+        "champion_equity": 98628.22,
+        "hs300_equity": 94264.0,
+        "gen1_pct": -3.17,
+        "champion_pct": -1.37,
+        "hs300_pct": -5.74
+      },
+      {
+        "date": "2026-08-06",
+        "gen1_equity": 97069.5,
+        "champion_equity": 97593.58,
+        "hs300_equity": 94125.59,
+        "gen1_pct": -2.93,
+        "champion_pct": -2.41,
+        "hs300_pct": -5.87
+      },
+      {
+        "date": "2026-08-07",
+        "gen1_equity": 98455.5,
+        "champion_equity": 97988.58,
+        "hs300_equity": 94998.38,
+        "gen1_pct": -1.54,
+        "champion_pct": -2.01,
+        "hs300_pct": -5.0
+      },
+      {
+        "date": "2026-08-10",
+        "gen1_equity": 98627.5,
+        "champion_equity": 98338.37,
+        "hs300_equity": 95151.77,
+        "gen1_pct": -1.37,
+        "champion_pct": -1.66,
+        "hs300_pct": -4.85
+      },
+      {
+        "date": "2026-08-11",
+        "gen1_equity": 94256.25,
+        "champion_equity": 96466.85,
+        "hs300_equity": 94378.14,
+        "gen1_pct": -5.74,
+        "champion_pct": -3.53,
+        "hs300_pct": -5.62
+      },
+      {
+        "date": "2026-08-12",
+        "gen1_equity": 94615.18,
+        "champion_equity": 97330.85,
+        "hs300_equity": 94927.15,
+        "gen1_pct": -5.38,
+        "champion_pct": -2.67,
+        "hs300_pct": -5.07
+      },
+      {
+        "date": "2026-08-13",
+        "gen1_equity": 92327.15,
+        "champion_equity": 95217.85,
+        "hs300_equity": 94381.37,
+        "gen1_pct": -7.67,
+        "champion_pct": -4.78,
+        "hs300_pct": -5.62
+      },
+      {
+        "date": "2026-08-14",
+        "gen1_equity": 92166.44,
+        "champion_equity": 93517.75,
+        "hs300_equity": 94420.43,
+        "gen1_pct": -7.83,
+        "champion_pct": -6.48,
+        "hs300_pct": -5.58
+      },
+      {
+        "date": "2026-08-17",
+        "gen1_equity": 92109.44,
+        "champion_equity": 93586.75,
+        "hs300_equity": 95942.61,
+        "gen1_pct": -7.89,
+        "champion_pct": -6.41,
+        "hs300_pct": -4.06
+      },
+      {
+        "date": "2026-08-18",
+        "gen1_equity": 92050.44,
+        "champion_equity": 93030.75,
+        "hs300_equity": 95633.2,
+        "gen1_pct": -7.95,
+        "champion_pct": -6.97,
+        "hs300_pct": -4.37
+      },
+      {
+        "date": "2026-08-19",
+        "gen1_equity": 91563.51,
+        "champion_equity": 92307.75,
+        "hs300_equity": 92858.59,
+        "gen1_pct": -8.44,
+        "champion_pct": -7.69,
+        "hs300_pct": -7.14
+      },
+      {
+        "date": "2026-08-20",
+        "gen1_equity": 91383.64,
+        "champion_equity": 92334.75,
+        "hs300_equity": 92940.55,
+        "gen1_pct": -8.62,
+        "champion_pct": -7.67,
+        "hs300_pct": -7.06
+      },
+      {
+        "date": "2026-08-21",
+        "gen1_equity": 90524.64,
+        "champion_equity": 92631.75,
+        "hs300_equity": 93469.73,
+        "gen1_pct": -9.48,
+        "champion_pct": -7.37,
+        "hs300_pct": -6.53
+      },
+      {
+        "date": "2026-08-24",
+        "gen1_equity": 91754.64,
+        "champion_equity": 93239.75,
+        "hs300_equity": 92341.14,
+        "gen1_pct": -8.25,
+        "champion_pct": -6.76,
+        "hs300_pct": -7.66
+      },
+      {
+        "date": "2026-08-25",
+        "gen1_equity": 92841.64,
+        "champion_equity": 93382.75,
+        "hs300_equity": 92116.52,
+        "gen1_pct": -7.16,
+        "champion_pct": -6.62,
+        "hs300_pct": -7.88
+      },
+      {
+        "date": "2026-08-26",
+        "gen1_equity": 92504.64,
+        "champion_equity": 93595.75,
+        "hs300_equity": 92900.88,
+        "gen1_pct": -7.5,
+        "champion_pct": -6.4,
+        "hs300_pct": -7.1
+      },
+      {
+        "date": "2026-08-27",
+        "gen1_equity": 92577.64,
+        "champion_equity": 94192.75,
+        "hs300_equity": 93700.02,
+        "gen1_pct": -7.42,
+        "champion_pct": -5.81,
+        "hs300_pct": -6.3
+      },
+      {
+        "date": "2026-08-28",
+        "gen1_equity": 92892.71,
+        "champion_equity": 94197.06,
+        "hs300_equity": 93273.03,
+        "gen1_pct": -7.11,
+        "champion_pct": -5.8,
+        "hs300_pct": -6.73
+      },
+      {
+        "date": "2026-08-31",
+        "gen1_equity": 93342.71,
+        "champion_equity": 95085.06,
+        "hs300_equity": 93594.99,
+        "gen1_pct": -6.66,
+        "champion_pct": -4.91,
+        "hs300_pct": -6.41
+      },
+      {
+        "date": "2026-09-01",
+        "gen1_equity": 93680.9,
+        "champion_equity": 95462.06,
+        "hs300_equity": 93318.76,
+        "gen1_pct": -6.32,
+        "champion_pct": -4.54,
+        "hs300_pct": -6.68
+      },
+      {
+        "date": "2026-09-02",
+        "gen1_equity": 93644.89,
+        "champion_equity": 95634.58,
+        "hs300_equity": 92034.16,
+        "gen1_pct": -6.36,
+        "champion_pct": -4.37,
+        "hs300_pct": -7.97
+      },
+      {
+        "date": "2026-09-03",
+        "gen1_equity": 93772.51,
+        "champion_equity": 96096.58,
+        "hs300_equity": 92127.65,
+        "gen1_pct": -6.23,
+        "champion_pct": -3.9,
+        "hs300_pct": -7.87
+      },
+      {
+        "date": "2026-09-04",
+        "gen1_equity": 92914.73,
+        "champion_equity": 94565.36,
+        "hs300_equity": 92035.98,
+        "gen1_pct": -7.09,
+        "champion_pct": -5.43,
+        "hs300_pct": -7.96
+      },
+      {
+        "date": "2026-09-07",
+        "gen1_equity": 91570.73,
+        "champion_equity": 93365.36,
+        "hs300_equity": 92581.75,
+        "gen1_pct": -8.43,
+        "champion_pct": -6.63,
+        "hs300_pct": -7.42
+      },
+      {
+        "date": "2026-09-08",
+        "gen1_equity": 93250.73,
+        "champion_equity": 94818.36,
+        "hs300_equity": 92252.31,
+        "gen1_pct": -6.75,
+        "champion_pct": -5.18,
+        "hs300_pct": -7.75
+      },
+      {
+        "date": "2026-09-09",
+        "gen1_equity": 93426.73,
+        "champion_equity": 94903.36,
+        "hs300_equity": 92532.78,
+        "gen1_pct": -6.57,
+        "champion_pct": -5.1,
+        "hs300_pct": -7.47
+      },
+      {
+        "date": "2026-09-10",
+        "gen1_equity": 94154.73,
+        "champion_equity": 95472.36,
+        "hs300_equity": 92042.86,
+        "gen1_pct": -5.85,
+        "champion_pct": -4.53,
+        "hs300_pct": -7.96
+      },
+      {
+        "date": "2026-09-11",
+        "gen1_equity": 93898.73,
+        "champion_equity": 94644.36,
+        "hs300_equity": 91269.22,
+        "gen1_pct": -6.1,
+        "champion_pct": -5.36,
+        "hs300_pct": -8.73
+      },
+      {
+        "date": "2026-09-14",
+        "gen1_equity": 93138.73,
+        "champion_equity": 93075.72,
+        "hs300_equity": 90660.51,
+        "gen1_pct": -6.86,
+        "champion_pct": -6.92,
+        "hs300_pct": -9.34
+      },
+      {
+        "date": "2026-09-15",
+        "gen1_equity": 92017.22,
+        "champion_equity": 92265.72,
+        "hs300_equity": 90052.61,
+        "gen1_pct": -7.98,
+        "champion_pct": -7.73,
+        "hs300_pct": -9.95
+      },
+      {
+        "date": "2026-09-16",
+        "gen1_equity": 92113.22,
+        "champion_equity": 91679.72,
+        "hs300_equity": 90664.36,
+        "gen1_pct": -7.89,
+        "champion_pct": -8.32,
+        "hs300_pct": -9.34
+      },
+      {
+        "date": "2026-09-17",
+        "gen1_equity": 91849.22,
+        "champion_equity": 92581.72,
+        "hs300_equity": 90257.41,
+        "gen1_pct": -8.15,
+        "champion_pct": -7.42,
+        "hs300_pct": -9.74
+      },
+      {
+        "date": "2026-09-18",
+        "gen1_equity": 91650.38,
+        "champion_equity": 92448.88,
+        "hs300_equity": 91213.17,
+        "gen1_pct": -8.35,
+        "champion_pct": -7.55,
+        "hs300_pct": -8.79
+      },
+      {
+        "date": "2026-09-21",
+        "gen1_equity": 91578.06,
+        "champion_equity": 92848.58,
+        "hs300_equity": 91864.38,
+        "gen1_pct": -8.42,
+        "champion_pct": -7.15,
+        "hs300_pct": -8.14
+      },
+      {
+        "date": "2026-09-22",
+        "gen1_equity": 91266.06,
+        "champion_equity": 93020.58,
+        "hs300_equity": 91965.96,
+        "gen1_pct": -8.73,
+        "champion_pct": -6.98,
+        "hs300_pct": -8.03
+      },
+      {
+        "date": "2026-09-23",
+        "gen1_equity": 91046.06,
+        "champion_equity": 92504.58,
+        "hs300_equity": 91413.31,
+        "gen1_pct": -8.95,
+        "champion_pct": -7.5,
+        "hs300_pct": -8.59
+      },
+      {
+        "date": "2026-09-24",
+        "gen1_equity": 91702.06,
+        "champion_equity": 91604.58,
+        "hs300_equity": 89832.04,
+        "gen1_pct": -8.3,
+        "champion_pct": -8.4,
+        "hs300_pct": -10.17
+      },
+      {
+        "date": "2026-09-28",
+        "gen1_equity": 91348.06,
+        "champion_equity": 91551.58,
+        "hs300_equity": 87841.19,
+        "gen1_pct": -8.65,
+        "champion_pct": -8.45,
+        "hs300_pct": -12.16
+      },
+      {
+        "date": "2026-09-29",
+        "gen1_equity": 91966.06,
+        "champion_equity": 92826.54,
+        "hs300_equity": 87931.24,
+        "gen1_pct": -8.03,
+        "champion_pct": -7.17,
+        "hs300_pct": -12.07
+      },
+      {
+        "date": "2026-09-30",
+        "gen1_equity": 92426.06,
+        "champion_equity": 93896.43,
+        "hs300_equity": 88182.37,
+        "gen1_pct": -7.57,
+        "champion_pct": -6.1,
+        "hs300_pct": -11.82
+      },
+      {
+        "date": "2026-10-08",
+        "gen1_equity": 91216.06,
+        "champion_equity": 94078.43,
+        "hs300_equity": 87224.38,
+        "gen1_pct": -8.78,
+        "champion_pct": -5.92,
+        "hs300_pct": -12.78
+      },
+      {
+        "date": "2026-10-09",
+        "gen1_equity": 90531.29,
+        "champion_equity": 93763.43,
+        "hs300_equity": 87365.43,
+        "gen1_pct": -9.47,
+        "champion_pct": -6.24,
+        "hs300_pct": -12.63
+      },
+      {
+        "date": "2026-10-12",
+        "gen1_equity": 90051.29,
+        "champion_equity": 94141.43,
+        "hs300_equity": 86773.11,
+        "gen1_pct": -9.95,
+        "champion_pct": -5.86,
+        "hs300_pct": -13.23
+      },
+      {
+        "date": "2026-10-13",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93735.7,
+        "hs300_equity": 86524.2,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.26,
+        "hs300_pct": -13.48
+      },
+      {
+        "date": "2026-10-14",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93644.7,
+        "hs300_equity": 85350.49,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.36,
+        "hs300_pct": -14.65
+      },
+      {
+        "date": "2026-10-15",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93637.7,
+        "hs300_equity": 84304.88,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.36,
+        "hs300_pct": -15.7
+      },
+      {
+        "date": "2026-10-16",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93490.7,
+        "hs300_equity": 84397.97,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.51,
+        "hs300_pct": -15.6
+      },
+      {
+        "date": "2026-10-19",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93875.35,
+        "hs300_equity": 84477.29,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.12,
+        "hs300_pct": -15.52
+      },
+      {
+        "date": "2026-10-20",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93588.35,
+        "hs300_equity": 84023.6,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.41,
+        "hs300_pct": -15.98
+      },
+      {
+        "date": "2026-10-21",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93218.59,
+        "hs300_equity": 83210.5,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.78,
+        "hs300_pct": -16.79
+      },
+      {
+        "date": "2026-10-22",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93218.59,
+        "hs300_equity": 81680.02,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.78,
+        "hs300_pct": -18.32
+      },
+      {
+        "date": "2026-10-23",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93400.65,
+        "hs300_equity": 83076.94,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.6,
+        "hs300_pct": -16.92
+      },
+      {
+        "date": "2026-10-26",
+        "gen1_equity": 89679.53,
+        "champion_equity": 95254.65,
+        "hs300_equity": 83040.72,
+        "gen1_pct": -10.32,
+        "champion_pct": -4.75,
+        "hs300_pct": -16.96
+      },
+      {
+        "date": "2026-10-27",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93148.65,
+        "hs300_equity": 81948.15,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.85,
+        "hs300_pct": -18.05
+      },
+      {
+        "date": "2026-10-28",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93254.95,
+        "hs300_equity": 82642.67,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.75,
+        "hs300_pct": -17.36
+      },
+      {
+        "date": "2026-10-29",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93344.95,
+        "hs300_equity": 81792.13,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.66,
+        "hs300_pct": -18.21
+      },
+      {
+        "date": "2026-10-30",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93404.95,
+        "hs300_equity": 80652.02,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.6,
+        "hs300_pct": -19.35
+      },
+      {
+        "date": "2026-11-02",
+        "gen1_equity": 89679.53,
+        "champion_equity": 93694.17,
+        "hs300_equity": 81287.84,
+        "gen1_pct": -10.32,
+        "champion_pct": -6.31,
+        "hs300_pct": -18.71
+      },
+      {
+        "date": "2026-11-03",
+        "gen1_equity": 89679.53,
+        "champion_equity": 94677.17,
+        "hs300_equity": 81124.94,
+        "gen1_pct": -10.32,
+        "champion_pct": -5.32,
+        "hs300_pct": -18.88
+      },
+      {
+        "date": "2026-11-04",
+        "gen1_equity": 89604.55,
+        "champion_equity": 95927.17,
+        "hs300_equity": 82996.2,
+        "gen1_pct": -10.4,
+        "champion_pct": -4.07,
+        "hs300_pct": -17.0
+      },
+      {
+        "date": "2026-11-05",
+        "gen1_equity": 89482.55,
+        "champion_equity": 95650.9,
+        "hs300_equity": 83240.45,
+        "gen1_pct": -10.52,
+        "champion_pct": -4.35,
+        "hs300_pct": -16.76
+      },
+      {
+        "date": "2026-11-06",
+        "gen1_equity": 87449.18,
+        "champion_equity": 94590.9,
+        "hs300_equity": 82043.87,
+        "gen1_pct": -12.55,
+        "champion_pct": -5.41,
+        "hs300_pct": -17.96
+      },
+      {
+        "date": "2026-11-09",
+        "gen1_equity": 87449.18,
+        "champion_equity": 94358.9,
+        "hs300_equity": 82080.9,
+        "gen1_pct": -12.55,
+        "champion_pct": -5.64,
+        "hs300_pct": -17.92
+      },
+      {
+        "date": "2026-11-10",
+        "gen1_equity": 87413.82,
+        "champion_equity": 94814.9,
+        "hs300_equity": 82141.61,
+        "gen1_pct": -12.59,
+        "champion_pct": -5.19,
+        "hs300_pct": -17.86
+      },
+      {
+        "date": "2026-11-11",
+        "gen1_equity": 87861.82,
+        "champion_equity": 94120.9,
+        "hs300_equity": 82477.54,
+        "gen1_pct": -12.14,
+        "champion_pct": -5.88,
+        "hs300_pct": -17.52
+      },
+      {
+        "date": "2026-11-12",
+        "gen1_equity": 85935.9,
+        "champion_equity": 92887.9,
+        "hs300_equity": 81834.43,
+        "gen1_pct": -14.06,
+        "champion_pct": -7.11,
+        "hs300_pct": -18.17
+      },
+      {
+        "date": "2026-11-13",
+        "gen1_equity": 86143.9,
+        "champion_equity": 92855.77,
+        "hs300_equity": 81275.09,
+        "gen1_pct": -13.86,
+        "champion_pct": -7.14,
+        "hs300_pct": -18.72
+      },
+      {
+        "date": "2026-11-16",
+        "gen1_equity": 85093.72,
+        "champion_equity": 93508.27,
+        "hs300_equity": 80536.67,
+        "gen1_pct": -14.91,
+        "champion_pct": -6.49,
+        "hs300_pct": -19.46
+      },
+      {
+        "date": "2026-11-17",
+        "gen1_equity": 85093.72,
+        "champion_equity": 93703.27,
+        "hs300_equity": 80469.08,
+        "gen1_pct": -14.91,
+        "champion_pct": -6.3,
+        "hs300_pct": -19.53
+      },
+      {
+        "date": "2026-11-18",
+        "gen1_equity": 85093.72,
+        "champion_equity": 93799.27,
+        "hs300_equity": 80617.01,
+        "gen1_pct": -14.91,
+        "champion_pct": -6.2,
+        "hs300_pct": -19.38
+      },
+      {
+        "date": "2026-11-19",
+        "gen1_equity": 85093.72,
+        "champion_equity": 94207.27,
+        "hs300_equity": 80638.66,
+        "gen1_pct": -14.91,
+        "champion_pct": -5.79,
+        "hs300_pct": -19.36
+      },
+      {
+        "date": "2026-11-20",
+        "gen1_equity": 85093.72,
+        "champion_equity": 94150.27,
+        "hs300_equity": 80026.1,
+        "gen1_pct": -14.91,
+        "champion_pct": -5.85,
+        "hs300_pct": -19.97
+      },
+      {
+        "date": "2026-11-23",
+        "gen1_equity": 85093.72,
+        "champion_equity": 93943.27,
+        "hs300_equity": 80101.38,
+        "gen1_pct": -14.91,
+        "champion_pct": -6.06,
+        "hs300_pct": -19.9
+      },
+      {
+        "date": "2026-11-24",
+        "gen1_equity": 85093.72,
+        "champion_equity": 93973.27,
+        "hs300_equity": 80213.29,
+        "gen1_pct": -14.91,
+        "champion_pct": -6.03,
+        "hs300_pct": -19.79
+      },
+      {
+        "date": "2026-11-25",
+        "gen1_equity": 85093.72,
+        "champion_equity": 93946.27,
+        "hs300_equity": 78886.19,
+        "gen1_pct": -14.91,
+        "champion_pct": -6.05,
+        "hs300_pct": -21.11
+      },
+      {
+        "date": "2026-11-26",
+        "gen1_equity": 85093.72,
+        "champion_equity": 94057.27,
+        "hs300_equity": 78932.94,
+        "gen1_pct": -14.91,
+        "champion_pct": -5.94,
+        "hs300_pct": -21.07
+      },
+      {
+        "date": "2026-11-27",
+        "gen1_equity": 85021.83,
+        "champion_equity": 93472.78,
+        "hs300_equity": 82221.55,
+        "gen1_pct": -14.98,
+        "champion_pct": -6.53,
+        "hs300_pct": -17.78
+      },
+      {
+        "date": "2026-11-30",
+        "gen1_equity": 84865.83,
+        "champion_equity": 93291.78,
+        "hs300_equity": 83258.86,
+        "gen1_pct": -15.13,
+        "champion_pct": -6.71,
+        "hs300_pct": -16.74
+      },
+      {
+        "date": "2026-12-01",
+        "gen1_equity": 83794.83,
+        "champion_equity": 92094.78,
+        "hs300_equity": 82610.29,
+        "gen1_pct": -16.21,
+        "champion_pct": -7.91,
+        "hs300_pct": -17.39
+      },
+      {
+        "date": "2026-12-02",
+        "gen1_equity": 83507.83,
+        "champion_equity": 91779.78,
+        "hs300_equity": 82485.23,
+        "gen1_pct": -16.49,
+        "champion_pct": -8.22,
+        "hs300_pct": -17.51
+      },
+      {
+        "date": "2026-12-03",
+        "gen1_equity": 83359.83,
+        "champion_equity": 91615.78,
+        "hs300_equity": 82158.21,
+        "gen1_pct": -16.64,
+        "champion_pct": -8.38,
+        "hs300_pct": -17.84
+      },
+      {
+        "date": "2026-12-04",
+        "gen1_equity": 82532.6,
+        "champion_equity": 90660.44,
+        "hs300_equity": 81062.61,
+        "gen1_pct": -17.47,
+        "champion_pct": -9.34,
+        "hs300_pct": -18.94
+      },
+      {
+        "date": "2026-12-07",
+        "gen1_equity": 82619.07,
+        "champion_equity": 90987.44,
+        "hs300_equity": 80826.25,
+        "gen1_pct": -17.38,
+        "champion_pct": -9.01,
+        "hs300_pct": -19.17
+      },
+      {
+        "date": "2026-12-08",
+        "gen1_equity": 82328.07,
+        "champion_equity": 90528.44,
+        "hs300_equity": 81225.51,
+        "gen1_pct": -17.67,
+        "champion_pct": -9.47,
+        "hs300_pct": -18.77
+      },
+      {
+        "date": "2026-12-09",
+        "gen1_equity": 82121.07,
+        "champion_equity": 90432.44,
+        "hs300_equity": 80861.46,
+        "gen1_pct": -17.88,
+        "champion_pct": -9.57,
+        "hs300_pct": -19.14
+      },
+      {
+        "date": "2026-12-10",
+        "gen1_equity": 82420.07,
+        "champion_equity": 90690.44,
+        "hs300_equity": 81288.45,
+        "gen1_pct": -17.58,
+        "champion_pct": -9.31,
+        "hs300_pct": -18.71
+      },
+      {
+        "date": "2026-12-11",
+        "gen1_equity": 82304.39,
+        "champion_equity": 90553.76,
+        "hs300_equity": 80738.02,
+        "gen1_pct": -17.7,
+        "champion_pct": -9.45,
+        "hs300_pct": -19.26
+      },
+      {
+        "date": "2026-12-14",
+        "gen1_equity": 82287.48,
+        "champion_equity": 90721.76,
+        "hs300_equity": 80910.03,
+        "gen1_pct": -17.71,
+        "champion_pct": -9.28,
+        "hs300_pct": -19.09
+      },
+      {
+        "date": "2026-12-15",
+        "gen1_equity": 83227.48,
+        "champion_equity": 91108.76,
+        "hs300_equity": 80769.99,
+        "gen1_pct": -16.77,
+        "champion_pct": -8.89,
+        "hs300_pct": -19.23
+      },
+      {
+        "date": "2026-12-16",
+        "gen1_equity": 83840.43,
+        "champion_equity": 90148.76,
+        "hs300_equity": 80848.31,
+        "gen1_pct": -16.16,
+        "champion_pct": -9.85,
+        "hs300_pct": -19.15
+      },
+      {
+        "date": "2026-12-17",
+        "gen1_equity": 83080.43,
+        "champion_equity": 89509.76,
+        "hs300_equity": 80794.48,
+        "gen1_pct": -16.92,
+        "champion_pct": -10.49,
+        "hs300_pct": -19.21
+      },
+      {
+        "date": "2026-12-18",
+        "gen1_equity": 82408.43,
+        "champion_equity": 90123.09,
+        "hs300_equity": 80757.24,
+        "gen1_pct": -17.59,
+        "champion_pct": -9.88,
+        "hs300_pct": -19.24
+      },
+      {
+        "date": "2026-12-21",
+        "gen1_equity": 83176.65,
+        "champion_equity": 90408.09,
+        "hs300_equity": 80691.68,
+        "gen1_pct": -16.82,
+        "champion_pct": -9.59,
+        "hs300_pct": -19.31
+      },
+      {
+        "date": "2026-12-22",
+        "gen1_equity": 82797.65,
+        "champion_equity": 90036.09,
+        "hs300_equity": 80066.17,
+        "gen1_pct": -17.2,
+        "champion_pct": -9.96,
+        "hs300_pct": -19.93
+      },
+      {
+        "date": "2026-12-23",
+        "gen1_equity": 81336.65,
+        "champion_equity": 88887.09,
+        "hs300_equity": 79517.77,
+        "gen1_pct": -18.66,
+        "champion_pct": -11.11,
+        "hs300_pct": -20.48
+      },
+      {
+        "date": "2026-12-24",
+        "gen1_equity": 83223.65,
+        "champion_equity": 89742.09,
+        "hs300_equity": 79518.78,
+        "gen1_pct": -16.78,
+        "champion_pct": -10.26,
+        "hs300_pct": -20.48
+      },
+      {
+        "date": "2026-12-25",
+        "gen1_equity": 82414.65,
+        "champion_equity": 88814.16,
+        "hs300_equity": 78979.28,
+        "gen1_pct": -17.59,
+        "champion_pct": -11.19,
+        "hs300_pct": -21.02
+      }
+    ],
+    "champion_sample_trades": [
+      {
+        "symbol": "sh600893",
+        "name": "航发动力",
+        "buy_date": "2026-09-04",
+        "sell_date": "2026-09-18",
+        "buy_price": 40.08,
+        "sell_price": 39.15,
+        "shares": 800,
+        "pnl": -774.89,
+        "ret_pct": -2.42,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sz002268",
+        "name": "电科网安",
+        "buy_date": "2026-09-14",
+        "sell_date": "2026-09-29",
+        "buy_price": 14.64,
+        "sell_price": 15.06,
+        "shares": 2200,
+        "pnl": 891.73,
+        "ret_pct": 2.77,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sh600276",
+        "name": "恒瑞医药",
+        "buy_date": "2026-09-21",
+        "sell_date": "2026-10-13",
+        "buy_price": 46.09,
+        "sell_price": 45.46,
+        "shares": 700,
+        "pnl": -467.02,
+        "ret_pct": -1.45,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sh600036",
+        "name": "招商银行",
+        "buy_date": "2026-09-30",
+        "sell_date": "2026-10-21",
+        "buy_price": 41.3,
+        "sell_price": 42.24,
+        "shares": 700,
+        "pnl": 626.12,
+        "ret_pct": 2.17,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sz300124",
+        "name": "汇川技术",
+        "buy_date": "2026-10-23",
+        "sell_date": "2026-10-28",
+        "buy_price": 53.29,
+        "sell_price": 53.02,
+        "shares": 600,
+        "pnl": -197.64,
+        "ret_pct": -0.62,
+        "hold_days": 3,
+        "exit_reason": "TRAILING_STOP"
+      },
+      {
+        "symbol": "sh600760",
+        "name": "中航沈飞",
+        "buy_date": "2026-10-19",
+        "sell_date": "2026-11-02",
+        "buy_price": 47.17,
+        "sell_price": 48.3,
+        "shares": 600,
+        "pnl": 651.9,
+        "ret_pct": 2.3,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sh601012",
+        "name": "隆基绿能",
+        "buy_date": "2026-11-02",
+        "sell_date": "2026-11-05",
+        "buy_price": 11.51,
+        "sell_price": 12.06,
+        "shares": 2800,
+        "pnl": 1496.62,
+        "ret_pct": 4.64,
+        "hold_days": 3,
+        "exit_reason": "TRAILING_STOP"
+      },
+      {
+        "symbol": "sz002230",
+        "name": "科大讯飞",
+        "buy_date": "2026-11-05",
+        "sell_date": "2026-11-13",
+        "buy_price": 39.19,
+        "sell_price": 37.19,
+        "shares": 800,
+        "pnl": -1627.51,
+        "ret_pct": -5.19,
+        "hold_days": 6,
+        "exit_reason": "STOP_LOSS"
+      },
+      {
+        "symbol": "sz300059",
+        "name": "东方财富",
+        "buy_date": "2026-11-02",
+        "sell_date": "2026-11-16",
+        "buy_price": 18.73,
+        "sell_price": 18.31,
+        "shares": 1700,
+        "pnl": -740.27,
+        "ret_pct": -2.32,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sz000333",
+        "name": "美的集团",
+        "buy_date": "2026-11-13",
+        "sell_date": "2026-11-27",
+        "buy_price": 90.16,
+        "sell_price": 92.41,
+        "shares": 300,
+        "pnl": 649.68,
+        "ret_pct": 2.4,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sz300059",
+        "name": "东方财富",
+        "buy_date": "2026-11-27",
+        "sell_date": "2026-12-04",
+        "buy_price": 19.15,
+        "sell_price": 18.17,
+        "shares": 1700,
+        "pnl": -1689.91,
+        "ret_pct": -5.19,
+        "hold_days": 5,
+        "exit_reason": "STOP_LOSS"
+      },
+      {
+        "symbol": "sh600030",
+        "name": "中信证券",
+        "buy_date": "2026-11-27",
+        "sell_date": "2026-12-11",
+        "buy_price": 26.22,
+        "sell_price": 25.27,
+        "shares": 1200,
+        "pnl": -1160.39,
+        "ret_pct": -3.69,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sz000333",
+        "name": "美的集团",
+        "buy_date": "2026-12-04",
+        "sell_date": "2026-12-18",
+        "buy_price": 93.65,
+        "sell_price": 93.21,
+        "shares": 300,
+        "pnl": -162.05,
+        "ret_pct": -0.58,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sh600887",
+        "name": "伊利股份",
+        "buy_date": "2026-12-11",
+        "sell_date": "2026-12-25",
+        "buy_price": 34.31,
+        "sell_price": 34.13,
+        "shares": 900,
+        "pnl": -200.36,
+        "ret_pct": -0.65,
+        "hold_days": 10,
+        "exit_reason": "MAX_HOLD"
+      },
+      {
+        "symbol": "sz002475",
+        "name": "立讯精密",
+        "buy_date": "2026-12-18",
+        "sell_date": "2026-12-25",
+        "buy_price": 48.99,
+        "sell_price": 46.49,
+        "shares": 600,
+        "pnl": -1525.86,
+        "ret_pct": -5.19,
+        "hold_days": 5,
+        "exit_reason": "STOP_LOSS"
+      }
+    ]
+  },
+  "generations": [
+    {
+      "gen_id": 1,
+      "parent_gen": null,
+      "created_at": "2026-12-25 18:03:21",
+      "date_label": "2026-12-25",
+      "source": "backtest",
+      "kept": true,
+      "style_name": "稳健趋势回踩基线（v4.0原始规则）",
+      "summary": "Gen 1 原始基线：收益 -17.59% / 胜率 25.0% / 最大回撤 -18.66%",
+      "lessons": [
+        "初始6个月回测录得 -17.59%（沪深300 -21.02%），成交 28 笔，空仓率 26.9%。",
+        "出场分布：{'STOP_LOSS': 14, 'TRAILING_STOP': 7, 'MAX_HOLD': 7}；重点排查硬止盈封顶过早、市场过滤器过严导致的踏空或止损震荡洗出问题。"
+      ],
+      "mutations": [
+        "建立初始基线，无结构改动"
+      ],
+      "params": {
+        "style_name": "稳健趋势回踩基线（v4.0原始规则）",
+        "max_positions": 2,
+        "single_pos_pct": 35,
+        "stop_loss_pct": 5.0,
+        "take_profit_pct": 14.0,
+        "trailing_trigger_pct": 6.0,
+        "trailing_dd_pct": 3.5,
+        "max_hold_days": 10,
+        "market_filter": "sh_above_ma20",
+        "entry_mode": "trend_pullback",
+        "max_bias5": 8.5,
+        "min_vol_ratio": 0.85,
+        "min_mom20": -2.0,
+        "rsi_max": 72,
+        "score_threshold": 60,
+        "exit_on_mkt_break": false,
+        "weights": {
+          "macro": 0.22,
+          "sentiment": 0.18,
+          "industry": 0.22,
+          "flow": 0.23,
+          "technical": 0.15
+        }
+      },
+      "metrics": {
+        "total_return_pct": -17.59,
+        "final_equity": 82414.65,
+        "hs300_return_pct": -21.02,
+        "alpha_vs_hs300_pct": 3.43,
+        "win_rate_pct": 25.0,
+        "profit_factor": 0.38,
+        "max_drawdown_pct": -18.66,
+        "trade_count": 28,
+        "avg_win_pct": 5.05,
+        "avg_loss_pct": -4.08,
+        "cash_ratio_pct": 26.9,
+        "total_fees": 856.97,
+        "exit_reasons": {
+          "STOP_LOSS": 14,
+          "TRAILING_STOP": 7,
+          "MAX_HOLD": 7
+        },
+        "fitness_score": -37.6,
+        "test_start": "2026-06-18",
+        "test_end": "2026-12-25",
+        "test_days": 130
+      },
+      "prompt_file": "prompt_history/gen_001.md",
+      "diff": "（初始基线代 Gen 1，无上一代对比）"
+    },
+    {
+      "gen_id": 2,
+      "parent_gen": 1,
+      "created_at": "2026-12-25 18:03:21",
+      "date_label": "2026-12-25",
+      "source": "backtest",
+      "kept": false,
+      "style_name": "低吸宽容+去硬顶止盈",
+      "summary": "Gen 2 [低吸宽容+去硬顶止盈]：⏹ 淘汰保留前代 ｜ 收益 -19.25% / Alpha +1.77% / 回撤 -19.49%",
+      "lessons": [
+        "在第2代进化：探索突破动量与趋势宽幅止盈中测试了 3 套完全自由突变方案，最优子代为「低吸宽容+去硬顶止盈」：收益 -17.59% → -19.25%，适应度变化 -4.07。",
+        "实证反馈：出场结构 {'STOP_LOSS': 18, 'TRAILING_STOP': 5, 'MAX_HOLD': 7}，平均盈利 +5.28% vs 平均亏损 -4.12%，盈亏比 0.36。",
+        "核心保留经验：本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。"
+      ],
+      "mutations": [
+        "`stop_loss_pct`: `5.0` → `4.5`",
+        "`take_profit_pct`: `14.0` → `24.0`",
+        "`trailing_trigger_pct`: `6.0` → `6.5`",
+        "`trailing_dd_pct`: `3.5` → `3.8`",
+        "`max_bias5`: `8.5` → `6.5`"
+      ],
+      "params": {
+        "style_name": "低吸宽容+去硬顶止盈",
+        "max_positions": 2,
+        "single_pos_pct": 35,
+        "stop_loss_pct": 4.5,
+        "take_profit_pct": 24.0,
+        "trailing_trigger_pct": 6.5,
+        "trailing_dd_pct": 3.8,
+        "max_hold_days": 10,
+        "market_filter": "sh_above_ma20",
+        "entry_mode": "trend_pullback",
+        "max_bias5": 6.5,
+        "min_vol_ratio": 0.85,
+        "min_mom20": -2.0,
+        "rsi_max": 72,
+        "score_threshold": 60,
+        "exit_on_mkt_break": false,
+        "weights": {
+          "macro": 0.22,
+          "sentiment": 0.18,
+          "industry": 0.22,
+          "flow": 0.23,
+          "technical": 0.15
+        }
+      },
+      "metrics": {
+        "total_return_pct": -19.25,
+        "final_equity": 80746.19,
+        "hs300_return_pct": -21.02,
+        "alpha_vs_hs300_pct": 1.77,
+        "win_rate_pct": 23.3,
+        "profit_factor": 0.36,
+        "max_drawdown_pct": -19.49,
+        "trade_count": 30,
+        "avg_win_pct": 5.28,
+        "avg_loss_pct": -4.12,
+        "cash_ratio_pct": 30.0,
+        "total_fees": 894.5,
+        "exit_reasons": {
+          "STOP_LOSS": 18,
+          "TRAILING_STOP": 5,
+          "MAX_HOLD": 7
+        },
+        "fitness_score": -41.67,
+        "test_start": "2026-06-18",
+        "test_end": "2026-12-25",
+        "test_days": 130
+      },
+      "prompt_file": "prompt_history/gen_002.md",
+      "diff": "--- Gen 1\n+++ Gen 2\n@@ -1,3 +1,3 @@\n-# A股自主进化交易大脑 · Gen 1（稳健趋势回踩基线（v4.0原始规则））\n+# A股自主进化交易大脑 · Gen 2（稳健趋势回踩基线（v4.0原始规则））\n \n > **本提示词由 AI 在真实 6 个月 A 股行情（`2026-06-18` ~ `2026-12-25`，共 130 个交易日）中经多轮模拟实战、归因反思后完全自主改写生成。**\n@@ -7,11 +7,11 @@\n \n ## 一、核心身份与自主进化权限\n-你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 1**）。\n+你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 2**）。\n 你的唯一目标是在严格遵守真实 A 股交易制度（**T+1、100股整数手、万2.5佣金最低5元、千0.5卖出印花税**）的前提下，持续跑赢沪深300、控制回撤、实现长期复利翻倍。\n-你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 2`！\n+你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 3`！\n \n ---\n \n-## 二、本代（Gen 1）实证最优作战参数\n+## 二、本代（Gen 2）实证最优作战参数\n - **策略原型**：`稳健趋势回踩基线（v4.0原始规则）`\n - **最大同时持股**：`2 只` ｜ **单票仓位上限**：`35%`（严禁超过可用现金，自动过滤单手超预算高价股）\n@@ -30,11 +30,16 @@\n \n ## 三、本代自主进化改动记录（相比上一代）\n-- 初始化 Gen 1 基线（源自 ALPHA-SWING-CN v4.0 原始规则）\n+- `stop_loss_pct`: `5.0` → `4.5`\n+- `take_profit_pct`: `14.0` → `24.0`\n+- `trailing_trigger_pct`: `6.0` → `6.5`\n+- `trailing_dd_pct`: `3.5` → `3.8`\n+- `max_bias5`: `8.5` → `6.5`\n \n ---\n \n ## 四、已内化的实战经验与教训（错题本铁律）\n-1. 初始6个月回测录得 -17.59%（沪深300 -21.02%），成交 28 笔，空仓率 26.9%。\n-2. 出场分布：{'STOP_LOSS': 14, 'TRAILING_STOP': 7, 'MAX_HOLD': 7}；重点排查硬止盈封顶过早、市场过滤器过严导致的踏空或止损震荡洗出问题。\n+1. 在第2代进化：探索突破动量与趋势宽幅止盈中测试了 3 套完全自由突变方案，最优子代为「低吸宽容+去硬顶止盈」：收益 -17.59% → -19.25%，适应度变化 -4.07。\n+2. 实证反馈：出场结构 {'STOP_LOSS': 18, 'TRAILING_STOP': 5, 'MAX_HOLD': 7}，平均盈利 +5.28% vs 平均亏损 -4.12%，盈亏比 0.36。\n+3. 核心保留经验：本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。\n \n ---"
+    },
+    {
+      "gen_id": 3,
+      "parent_gen": 1,
+      "created_at": "2026-12-25 18:03:21",
+      "date_label": "2026-12-25",
+      "source": "backtest",
+      "kept": true,
+      "style_name": "冰点修复可提前出击",
+      "summary": "Gen 3 [冰点修复可提前出击]：✅ 晋升新冠军 ｜ 收益 -11.19% / Alpha +9.83% / 回撤 -11.19%",
+      "lessons": [
+        "在第3代进化：优化大盘开关与冰点修复捕捉中测试了 4 套完全自由突变方案，最优子代为「冰点修复可提前出击」：收益 -17.59% → -11.19%，适应度变化 +19.98。",
+        "实证反馈：出场结构 {'STOP_LOSS': 13, 'TRAILING_STOP': 11, 'MAX_HOLD': 15}，平均盈利 +3.74% vs 平均亏损 -3.43%，盈亏比 0.58。",
+        "核心保留经验：截断亏损、让趋势利润通过移动止盈奔跑，避免在震荡市被过窄硬止盈封顶。"
+      ],
+      "mutations": [
+        "`market_filter`: `sh_above_ma20` → `trend_or_rebound`"
+      ],
+      "params": {
+        "style_name": "冰点修复可提前出击",
+        "max_positions": 2,
+        "single_pos_pct": 35,
+        "stop_loss_pct": 5.0,
+        "take_profit_pct": 14.0,
+        "trailing_trigger_pct": 6.0,
+        "trailing_dd_pct": 3.5,
+        "max_hold_days": 10,
+        "market_filter": "trend_or_rebound",
+        "entry_mode": "trend_pullback",
+        "max_bias5": 8.5,
+        "min_vol_ratio": 0.85,
+        "min_mom20": -2.0,
+        "rsi_max": 72,
+        "score_threshold": 60,
+        "exit_on_mkt_break": false,
+        "weights": {
+          "macro": 0.22,
+          "sentiment": 0.18,
+          "industry": 0.22,
+          "flow": 0.23,
+          "technical": 0.15
+        }
+      },
+      "metrics": {
+        "total_return_pct": -11.19,
+        "final_equity": 88814.16,
+        "hs300_return_pct": -21.02,
+        "alpha_vs_hs300_pct": 9.83,
+        "win_rate_pct": 35.9,
+        "profit_factor": 0.58,
+        "max_drawdown_pct": -11.19,
+        "trade_count": 39,
+        "avg_win_pct": 3.74,
+        "avg_loss_pct": -3.43,
+        "cash_ratio_pct": 0.8,
+        "total_fees": 1191.91,
+        "exit_reasons": {
+          "STOP_LOSS": 13,
+          "TRAILING_STOP": 11,
+          "MAX_HOLD": 15
+        },
+        "fitness_score": -17.62,
+        "test_start": "2026-06-18",
+        "test_end": "2026-12-25",
+        "test_days": 130
+      },
+      "prompt_file": "prompt_history/gen_003.md",
+      "diff": "--- Gen 1\n+++ Gen 3\n@@ -1,20 +1,20 @@\n-# A股自主进化交易大脑 · Gen 1（稳健趋势回踩基线（v4.0原始规则））\n+# A股自主进化交易大脑 · Gen 3（冰点修复可提前出击）\n \n > **本提示词由 AI 在真实 6 个月 A 股行情（`2026-06-18` ~ `2026-12-25`，共 130 个交易日）中经多轮模拟实战、归因反思后完全自主改写生成。**\n-> - **本代回测战绩**：累计收益 **`-17.59%`**（同期沪深300 `-21.02%`，超额 Alpha **`+3.43%`**）｜ 胜率 **`25.0%`** ｜ 盈亏比 **`0.38`** ｜ 最大回撤 **`-18.66%`** ｜ 成交 `28` 笔 ｜ 空仓率 `26.9%`\n+> - **本代回测战绩**：累计收益 **`-11.19%`**（同期沪深300 `-21.02%`，超额 Alpha **`+9.83%`**）｜ 胜率 **`35.9%`** ｜ 盈亏比 **`0.58`** ｜ 最大回撤 **`-11.19%`** ｜ 成交 `39` 笔 ｜ 空仓率 `0.8%`\n \n ---\n \n ## 一、核心身份与自主进化权限\n-你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 1**）。\n+你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 3**）。\n 你的唯一目标是在严格遵守真实 A 股交易制度（**T+1、100股整数手、万2.5佣金最低5元、千0.5卖出印花税**）的前提下，持续跑赢沪深300、控制回撤、实现长期复利翻倍。\n-你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 2`！\n+你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 4`！\n \n ---\n \n-## 二、本代（Gen 1）实证最优作战参数\n-- **策略原型**：`稳健趋势回踩基线（v4.0原始规则）`\n+## 二、本代（Gen 3）实证最优作战参数\n+- **策略原型**：`冰点修复可提前出击`\n - **最大同时持股**：`2 只` ｜ **单票仓位上限**：`35%`（严禁超过可用现金，自动过滤单手超预算高价股）\n-- **大盘开关过滤**：上证指数 ≥ MA20×0.992 且市场上涨宽度 ≥ 35%\n+- **大盘开关过滤**：上证指数 ≥ MA20×0.985 或上涨宽度 ≥ 58%（冰点强修复可提前出击）\n - **开仓触发形态**：趋势回踩低吸（站稳MA20、BIAS5在-2.5%~+5.5%、无长上影）\n - **量化准入门槛**：综合分 `≥ 60` ｜ 5日线乖离 `BIAS5 ≤ 8.5%` ｜ 量比 `≥ 0.85` ｜ 20日动量 `≥ -2.0%` ｜ `RSI14 ≤ 72`\n@@ -30,11 +30,12 @@\n \n ## 三、本代自主进化改动记录（相比上一代）\n-- 初始化 Gen 1 基线（源自 ALPHA-SWING-CN v4.0 原始规则）\n+- `market_filter`: `sh_above_ma20` → `trend_or_rebound`\n \n ---\n \n ## 四、已内化的实战经验与教训（错题本铁律）\n-1. 初始6个月回测录得 -17.59%（沪深300 -21.02%），成交 28 笔，空仓率 26.9%。\n-2. 出场分布：{'STOP_LOSS': 14, 'TRAILING_STOP': 7, 'MAX_HOLD': 7}；重点排查硬止盈封顶过早、市场过滤器过严导致的踏空或止损震荡洗出问题。\n+1. 在第3代进化：优化大盘开关与冰点修复捕捉中测试了 4 套完全自由突变方案，最优子代为「冰点修复可提前出击」：收益 -17.59% → -11.19%，适应度变化 +19.98。\n+2. 实证反馈：出场结构 {'STOP_LOSS': 13, 'TRAILING_STOP': 11, 'MAX_HOLD': 15}，平均盈利 +3.74% vs 平均亏损 -3.43%，盈亏比 0.58。\n+3. 核心保留经验：截断亏损、让趋势利润通过移动止盈奔跑，避免在震荡市被过窄硬止盈封顶。\n \n ---"
+    },
+    {
+      "gen_id": 4,
+      "parent_gen": 3,
+      "created_at": "2026-12-25 18:03:21",
+      "date_label": "2026-12-25",
+      "source": "backtest",
+      "kept": false,
+      "style_name": "长波段截断亏损(7%/18日)",
+      "summary": "Gen 4 [长波段截断亏损(7%/18日)]：⏹ 淘汰保留前代 ｜ 收益 -11.46% / Alpha +9.56% / 回撤 -13.72%",
+      "lessons": [
+        "在第4代进化：重构止损呼吸空间与持股周期中测试了 4 套完全自由突变方案，最优子代为「长波段截断亏损(7%/18日)」：收益 -11.19% → -11.46%，适应度变化 -2.37。",
+        "实证反馈：出场结构 {'STOP_LOSS': 6, 'TRAILING_STOP': 5, 'MAX_HOLD': 9}，平均盈利 +4.01% vs 平均亏损 -5.53%，盈亏比 0.48。",
+        "核心保留经验：本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。"
+      ],
+      "mutations": [
+        "`stop_loss_pct`: `5.0` → `7.0`",
+        "`trailing_trigger_pct`: `6.0` → `9.5`",
+        "`trailing_dd_pct`: `3.5` → `5.0`",
+        "`max_hold_days`: `10` → `18`"
+      ],
+      "params": {
+        "style_name": "长波段截断亏损(7%/18日)",
+        "max_positions": 2,
+        "single_pos_pct": 35,
+        "stop_loss_pct": 7.0,
+        "take_profit_pct": 14.0,
+        "trailing_trigger_pct": 9.5,
+        "trailing_dd_pct": 5.0,
+        "max_hold_days": 18,
+        "market_filter": "trend_or_rebound",
+        "entry_mode": "trend_pullback",
+        "max_bias5": 8.5,
+        "min_vol_ratio": 0.85,
+        "min_mom20": -2.0,
+        "rsi_max": 72,
+        "score_threshold": 60,
+        "exit_on_mkt_break": false,
+        "weights": {
+          "macro": 0.22,
+          "sentiment": 0.18,
+          "industry": 0.22,
+          "flow": 0.23,
+          "technical": 0.15
+        }
+      },
+      "metrics": {
+        "total_return_pct": -11.46,
+        "final_equity": 88539.53,
+        "hs300_return_pct": -21.02,
+        "alpha_vs_hs300_pct": 9.56,
+        "win_rate_pct": 40.0,
+        "profit_factor": 0.48,
+        "max_drawdown_pct": -13.72,
+        "trade_count": 20,
+        "avg_win_pct": 4.01,
+        "avg_loss_pct": -5.53,
+        "cash_ratio_pct": 0.8,
+        "total_fees": 629.74,
+        "exit_reasons": {
+          "STOP_LOSS": 6,
+          "TRAILING_STOP": 5,
+          "MAX_HOLD": 9
+        },
+        "fitness_score": -19.99,
+        "test_start": "2026-06-18",
+        "test_end": "2026-12-25",
+        "test_days": 130
+      },
+      "prompt_file": "prompt_history/gen_004.md",
+      "diff": "--- Gen 3\n+++ Gen 4\n@@ -1,3 +1,3 @@\n-# A股自主进化交易大脑 · Gen 3（冰点修复可提前出击）\n+# A股自主进化交易大脑 · Gen 4（冰点修复可提前出击）\n \n > **本提示词由 AI 在真实 6 个月 A 股行情（`2026-06-18` ~ `2026-12-25`，共 130 个交易日）中经多轮模拟实战、归因反思后完全自主改写生成。**\n@@ -7,11 +7,11 @@\n \n ## 一、核心身份与自主进化权限\n-你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 3**）。\n+你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 4**）。\n 你的唯一目标是在严格遵守真实 A 股交易制度（**T+1、100股整数手、万2.5佣金最低5元、千0.5卖出印花税**）的前提下，持续跑赢沪深300、控制回撤、实现长期复利翻倍。\n-你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 4`！\n+你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 5`！\n \n ---\n \n-## 二、本代（Gen 3）实证最优作战参数\n+## 二、本代（Gen 4）实证最优作战参数\n - **策略原型**：`冰点修复可提前出击`\n - **最大同时持股**：`2 只` ｜ **单票仓位上限**：`35%`（严禁超过可用现金，自动过滤单手超预算高价股）\n@@ -30,12 +30,15 @@\n \n ## 三、本代自主进化改动记录（相比上一代）\n-- `market_filter`: `sh_above_ma20` → `trend_or_rebound`\n+- `stop_loss_pct`: `5.0` → `7.0`\n+- `trailing_trigger_pct`: `6.0` → `9.5`\n+- `trailing_dd_pct`: `3.5` → `5.0`\n+- `max_hold_days`: `10` → `18`\n \n ---\n \n ## 四、已内化的实战经验与教训（错题本铁律）\n-1. 在第3代进化：优化大盘开关与冰点修复捕捉中测试了 4 套完全自由突变方案，最优子代为「冰点修复可提前出击」：收益 -17.59% → -11.19%，适应度变化 +19.98。\n-2. 实证反馈：出场结构 {'STOP_LOSS': 13, 'TRAILING_STOP': 11, 'MAX_HOLD': 15}，平均盈利 +3.74% vs 平均亏损 -3.43%，盈亏比 0.58。\n-3. 核心保留经验：截断亏损、让趋势利润通过移动止盈奔跑，避免在震荡市被过窄硬止盈封顶。\n+1. 在第4代进化：重构止损呼吸空间与持股周期中测试了 4 套完全自由突变方案，最优子代为「长波段截断亏损(7%/18日)」：收益 -11.19% → -11.46%，适应度变化 -2.37。\n+2. 实证反馈：出场结构 {'STOP_LOSS': 6, 'TRAILING_STOP': 5, 'MAX_HOLD': 9}，平均盈利 +4.01% vs 平均亏损 -5.53%，盈亏比 0.48。\n+3. 核心保留经验：本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。\n \n ---"
+    },
+    {
+      "gen_id": 5,
+      "parent_gen": 3,
+      "created_at": "2026-12-25 18:03:21",
+      "date_label": "2026-12-25",
+      "source": "backtest",
+      "kept": false,
+      "style_name": "单票重击狙击(1只/各55%)",
+      "summary": "Gen 5 [单票重击狙击(1只/各55%)]：⏹ 淘汰保留前代 ｜ 收益 -15.02% / Alpha +6.00% / 回撤 -17.38%",
+      "lessons": [
+        "在第5代进化：仓位集中度与资金周转重构中测试了 4 套完全自由突变方案，最优子代为「单票重击狙击(1只/各55%)」：收益 -11.19% → -15.02%，适应度变化 -13.34。",
+        "实证反馈：出场结构 {'STOP_LOSS': 9, 'MAX_HOLD': 3, 'TRAILING_STOP': 4}，平均盈利 +4.15% vs 平均亏损 -4.51%，盈亏比 0.39。",
+        "核心保留经验：本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。"
+      ],
+      "mutations": [
+        "`max_positions`: `2` → `1`",
+        "`single_pos_pct`: `35` → `55`",
+        "`score_threshold`: `60` → `68`"
+      ],
+      "params": {
+        "style_name": "单票重击狙击(1只/各55%)",
+        "max_positions": 1,
+        "single_pos_pct": 55,
+        "stop_loss_pct": 5.0,
+        "take_profit_pct": 14.0,
+        "trailing_trigger_pct": 6.0,
+        "trailing_dd_pct": 3.5,
+        "max_hold_days": 10,
+        "market_filter": "trend_or_rebound",
+        "entry_mode": "trend_pullback",
+        "max_bias5": 8.5,
+        "min_vol_ratio": 0.85,
+        "min_mom20": -2.0,
+        "rsi_max": 72,
+        "score_threshold": 68,
+        "exit_on_mkt_break": false,
+        "weights": {
+          "macro": 0.22,
+          "sentiment": 0.18,
+          "industry": 0.22,
+          "flow": 0.23,
+          "technical": 0.15
+        }
+      },
+      "metrics": {
+        "total_return_pct": -15.02,
+        "final_equity": 84983.29,
+        "hs300_return_pct": -21.02,
+        "alpha_vs_hs300_pct": 6.0,
+        "win_rate_pct": 31.2,
+        "profit_factor": 0.39,
+        "max_drawdown_pct": -17.38,
+        "trade_count": 16,
+        "avg_win_pct": 4.15,
+        "avg_loss_pct": -4.51,
+        "cash_ratio_pct": 43.8,
+        "total_fees": 750.6,
+        "exit_reasons": {
+          "STOP_LOSS": 9,
+          "MAX_HOLD": 3,
+          "TRAILING_STOP": 4
+        },
+        "fitness_score": -30.96,
+        "test_start": "2026-06-18",
+        "test_end": "2026-12-25",
+        "test_days": 130
+      },
+      "prompt_file": "prompt_history/gen_005.md",
+      "diff": "--- Gen 3\n+++ Gen 5\n@@ -1,3 +1,3 @@\n-# A股自主进化交易大脑 · Gen 3（冰点修复可提前出击）\n+# A股自主进化交易大脑 · Gen 5（冰点修复可提前出击）\n \n > **本提示词由 AI 在真实 6 个月 A 股行情（`2026-06-18` ~ `2026-12-25`，共 130 个交易日）中经多轮模拟实战、归因反思后完全自主改写生成。**\n@@ -7,11 +7,11 @@\n \n ## 一、核心身份与自主进化权限\n-你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 3**）。\n+你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 5**）。\n 你的唯一目标是在严格遵守真实 A 股交易制度（**T+1、100股整数手、万2.5佣金最低5元、千0.5卖出印花税**）的前提下，持续跑赢沪深300、控制回撤、实现长期复利翻倍。\n-你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 4`！\n+你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 6`！\n \n ---\n \n-## 二、本代（Gen 3）实证最优作战参数\n+## 二、本代（Gen 5）实证最优作战参数\n - **策略原型**：`冰点修复可提前出击`\n - **最大同时持股**：`2 只` ｜ **单票仓位上限**：`35%`（严禁超过可用现金，自动过滤单手超预算高价股）\n@@ -30,12 +30,14 @@\n \n ## 三、本代自主进化改动记录（相比上一代）\n-- `market_filter`: `sh_above_ma20` → `trend_or_rebound`\n+- `max_positions`: `2` → `1`\n+- `single_pos_pct`: `35` → `55`\n+- `score_threshold`: `60` → `68`\n \n ---\n \n ## 四、已内化的实战经验与教训（错题本铁律）\n-1. 在第3代进化：优化大盘开关与冰点修复捕捉中测试了 4 套完全自由突变方案，最优子代为「冰点修复可提前出击」：收益 -17.59% → -11.19%，适应度变化 +19.98。\n-2. 实证反馈：出场结构 {'STOP_LOSS': 13, 'TRAILING_STOP': 11, 'MAX_HOLD': 15}，平均盈利 +3.74% vs 平均亏损 -3.43%，盈亏比 0.58。\n-3. 核心保留经验：截断亏损、让趋势利润通过移动止盈奔跑，避免在震荡市被过窄硬止盈封顶。\n+1. 在第5代进化：仓位集中度与资金周转重构中测试了 4 套完全自由突变方案，最优子代为「单票重击狙击(1只/各55%)」：收益 -11.19% → -15.02%，适应度变化 -13.34。\n+2. 实证反馈：出场结构 {'STOP_LOSS': 9, 'MAX_HOLD': 3, 'TRAILING_STOP': 4}，平均盈利 +4.15% vs 平均亏损 -4.51%，盈亏比 0.39。\n+3. 核心保留经验：本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。\n \n ---"
+    },
+    {
+      "gen_id": 6,
+      "parent_gen": 3,
+      "created_at": "2026-12-25 18:03:21",
+      "date_label": "2026-12-25",
+      "source": "backtest",
+      "kept": false,
+      "style_name": "资金量价绝对主导",
+      "summary": "Gen 6 [资金量价绝对主导]：⏹ 淘汰保留前代 ｜ 收益 -14.10% / Alpha +6.92% / 回撤 -14.12%",
+      "lessons": [
+        "在第6代进化：五因子权重与准入阈值终极调优中测试了 4 套完全自由突变方案，最优子代为「资金量价绝对主导」：收益 -11.19% → -14.10%，适应度变化 -8.11。",
+        "实证反馈：出场结构 {'STOP_LOSS': 15, 'TRAILING_STOP': 12, 'MAX_HOLD': 13}，平均盈利 +3.72% vs 平均亏损 -3.66%，盈亏比 0.52。",
+        "核心保留经验：本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。"
+      ],
+      "mutations": [
+        "`min_mom20`: `-2.0` → `-3.0`",
+        "`rsi_max`: `72` → `75`",
+        "`weights`: `{'macro': 0.22, 'sentiment': 0.18, 'industry': 0.22, 'flow': 0.23, 'technical': 0.15}` → `{'macro': 0.15, 'sentiment': 0.15, 'industry': 0.2, 'flow': 0.32, 'technical': 0.18}`"
+      ],
+      "params": {
+        "style_name": "资金量价绝对主导",
+        "max_positions": 2,
+        "single_pos_pct": 35,
+        "stop_loss_pct": 5.0,
+        "take_profit_pct": 14.0,
+        "trailing_trigger_pct": 6.0,
+        "trailing_dd_pct": 3.5,
+        "max_hold_days": 10,
+        "market_filter": "trend_or_rebound",
+        "entry_mode": "trend_pullback",
+        "max_bias5": 8.5,
+        "min_vol_ratio": 0.85,
+        "min_mom20": -3.0,
+        "rsi_max": 75,
+        "score_threshold": 60,
+        "exit_on_mkt_break": false,
+        "weights": {
+          "macro": 0.15,
+          "sentiment": 0.15,
+          "industry": 0.2,
+          "flow": 0.32,
+          "technical": 0.18
+        }
+      },
+      "metrics": {
+        "total_return_pct": -14.1,
+        "final_equity": 85902.71,
+        "hs300_return_pct": -21.02,
+        "alpha_vs_hs300_pct": 6.92,
+        "win_rate_pct": 35.0,
+        "profit_factor": 0.52,
+        "max_drawdown_pct": -14.12,
+        "trade_count": 40,
+        "avg_win_pct": 3.72,
+        "avg_loss_pct": -3.66,
+        "cash_ratio_pct": 1.5,
+        "total_fees": 1204.78,
+        "exit_reasons": {
+          "STOP_LOSS": 15,
+          "TRAILING_STOP": 12,
+          "MAX_HOLD": 13
+        },
+        "fitness_score": -25.73,
+        "test_start": "2026-06-18",
+        "test_end": "2026-12-25",
+        "test_days": 130
+      },
+      "prompt_file": "prompt_history/gen_006.md",
+      "diff": "--- Gen 3\n+++ Gen 6\n@@ -1,3 +1,3 @@\n-# A股自主进化交易大脑 · Gen 3（冰点修复可提前出击）\n+# A股自主进化交易大脑 · Gen 6（冰点修复可提前出击）\n \n > **本提示词由 AI 在真实 6 个月 A 股行情（`2026-06-18` ~ `2026-12-25`，共 130 个交易日）中经多轮模拟实战、归因反思后完全自主改写生成。**\n@@ -7,11 +7,11 @@\n \n ## 一、核心身份与自主进化权限\n-你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 3**）。\n+你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 6**）。\n 你的唯一目标是在严格遵守真实 A 股交易制度（**T+1、100股整数手、万2.5佣金最低5元、千0.5卖出印花税**）的前提下，持续跑赢沪深300、控制回撤、实现长期复利翻倍。\n-你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 4`！\n+你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 7`！\n \n ---\n \n-## 二、本代（Gen 3）实证最优作战参数\n+## 二、本代（Gen 6）实证最优作战参数\n - **策略原型**：`冰点修复可提前出击`\n - **最大同时持股**：`2 只` ｜ **单票仓位上限**：`35%`（严禁超过可用现金，自动过滤单手超预算高价股）\n@@ -30,12 +30,14 @@\n \n ## 三、本代自主进化改动记录（相比上一代）\n-- `market_filter`: `sh_above_ma20` → `trend_or_rebound`\n+- `min_mom20`: `-2.0` → `-3.0`\n+- `rsi_max`: `72` → `75`\n+- `weights`: `{'macro': 0.22, 'sentiment': 0.18, 'industry': 0.22, 'flow': 0.23, 'technical': 0.15}` → `{'macro': 0.15, 'sentiment': 0.15, 'industry': 0.2, 'flow': 0.32, 'technical': 0.18}`\n \n ---\n \n ## 四、已内化的实战经验与教训（错题本铁律）\n-1. 在第3代进化：优化大盘开关与冰点修复捕捉中测试了 4 套完全自由突变方案，最优子代为「冰点修复可提前出击」：收益 -17.59% → -11.19%，适应度变化 +19.98。\n-2. 实证反馈：出场结构 {'STOP_LOSS': 13, 'TRAILING_STOP': 11, 'MAX_HOLD': 15}，平均盈利 +3.74% vs 平均亏损 -3.43%，盈亏比 0.58。\n-3. 核心保留经验：截断亏损、让趋势利润通过移动止盈奔跑，避免在震荡市被过窄硬止盈封顶。\n+1. 在第6代进化：五因子权重与准入阈值终极调优中测试了 4 套完全自由突变方案，最优子代为「资金量价绝对主导」：收益 -11.19% → -14.10%，适应度变化 -8.11。\n+2. 实证反馈：出场结构 {'STOP_LOSS': 15, 'TRAILING_STOP': 12, 'MAX_HOLD': 13}，平均盈利 +3.72% vs 平均亏损 -3.66%，盈亏比 0.52。\n+3. 核心保留经验：本次突变未能超越前代风险收益比，已自动保留前代冠军权重并记录淘汰教训。\n \n ---"
+    },
+    {
+      "gen_id": 7,
+      "parent_gen": 3,
+      "created_at": "2026-12-30 11:19:14",
+      "date_label": "2026-12-30",
+      "source": "live",
+      "kept": true,
+      "style_name": "弱市超跌冰点狙击",
+      "summary": "2026-12-30 量化遗传引擎自主晋升 [弱市超跌冰点狙击] (适应度 +6.12)",
+      "lessons": [
+        "滚动遗传锦标赛（近6月42% + 近35日58%近期权重）从 12 组突变子代中筛出新优胜策略「弱市超跌冰点狙击」，综合适应度提升 +6.12。",
+        "近35日近期体制表现：收益 -0.95%（超额 +1.88%，最大回撤 -2.75%）；全6月累计超额 +6.52%。",
+        "影子决策反馈：踏空预警！跳过标的均值飙涨 +7.12%（沪深300 +0.68%）"
+      ],
+      "mutations": [
+        "`stop_loss_pct`: `5.0` → `4.5`",
+        "`take_profit_pct`: `14.0` → `12.0`",
+        "`trailing_trigger_pct`: `6.0` → `5.0`",
+        "`trailing_dd_pct`: `3.5` → `2.5`",
+        "`max_hold_days`: `10` → `7`",
+        "`entry_mode`: `trend_pullback` → `oversold_rebound`",
+        "`score_threshold`: `60` → `58`"
+      ],
+      "params": {
+        "style_name": "弱市超跌冰点狙击",
+        "max_positions": 2,
+        "single_pos_pct": 35,
+        "stop_loss_pct": 4.5,
+        "take_profit_pct": 12.0,
+        "trailing_trigger_pct": 5.0,
+        "trailing_dd_pct": 2.5,
+        "max_hold_days": 7,
+        "market_filter": "trend_or_rebound",
+        "entry_mode": "oversold_rebound",
+        "max_bias5": 8.5,
+        "min_vol_ratio": 0.85,
+        "min_mom20": -2.0,
+        "rsi_max": 72,
+        "score_threshold": 58,
+        "exit_on_mkt_break": false,
+        "weights": {
+          "macro": 0.22,
+          "sentiment": 0.18,
+          "industry": 0.22,
+          "flow": 0.23,
+          "technical": 0.15
+        }
+      },
+      "metrics": {
+        "total_return_pct": -13.61,
+        "final_equity": 86390.02,
+        "hs300_return_pct": -20.13,
+        "alpha_vs_hs300_pct": 6.52,
+        "win_rate_pct": 25.0,
+        "profit_factor": 0.17,
+        "max_drawdown_pct": -14.59,
+        "trade_count": 24,
+        "avg_win_pct": 1.46,
+        "avg_loss_pct": -3.1,
+        "cash_ratio_pct": 48.1,
+        "total_fees": 701.15,
+        "exit_reasons": {
+          "STOP_LOSS": 9,
+          "TRAILING_STOP": 7,
+          "MAX_HOLD": 8
+        },
+        "fitness_score": -28.37,
+        "test_start": "2026-06-23",
+        "test_end": "2026-12-30",
+        "test_days": 131
+      },
+      "prompt_file": "prompt_history/gen_007.md",
+      "diff": "--- Gen 3\n+++ Gen 7\n@@ -1,28 +1,28 @@\n-# A股自主进化交易大脑 · Gen 3（冰点修复可提前出击）\n+# A股自主进化交易大脑 · Gen 7（弱市超跌冰点狙击）\n \n-> **本提示词由 AI 在真实 6 个月 A 股行情（`2026-06-18` ~ `2026-12-25`，共 130 个交易日）中经多轮模拟实战、归因反思后完全自主改写生成。**\n-> - **本代回测战绩**：累计收益 **`-11.19%`**（同期沪深300 `-21.02%`，超额 Alpha **`+9.83%`**）｜ 胜率 **`35.9%`** ｜ 盈亏比 **`0.58`** ｜ 最大回撤 **`-11.19%`** ｜ 成交 `39` 笔 ｜ 空仓率 `0.8%`\n+> **本提示词由 AI 在真实 6 个月 A 股行情（`2026-06-23` ~ `2026-12-30`，共 131 个交易日）中经多轮模拟实战、归因反思后完全自主改写生成。**\n+> - **本代回测战绩**：累计收益 **`-13.61%`**（同期沪深300 `-20.13%`，超额 Alpha **`+6.52%`**）｜ 胜率 **`25.0%`** ｜ 盈亏比 **`0.17`** ｜ 最大回撤 **`-14.59%`** ｜ 成交 `24` 笔 ｜ 空仓率 `48.1%`\n \n ---\n \n ## 一、核心身份与自主进化权限\n-你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 3**）。\n+你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen 7**）。\n 你的唯一目标是在严格遵守真实 A 股交易制度（**T+1、100股整数手、万2.5佣金最低5元、千0.5卖出印花税**）的前提下，持续跑赢沪深300、控制回撤、实现长期复利翻倍。\n-你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 4`！\n+你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen 8`！\n \n ---\n \n-## 二、本代（Gen 3）实证最优作战参数\n-- **策略原型**：`冰点修复可提前出击`\n+## 二、本代（Gen 7）实证最优作战参数\n+- **策略原型**：`弱市超跌冰点狙击`\n - **最大同时持股**：`2 只` ｜ **单票仓位上限**：`35%`（严禁超过可用现金，自动过滤单手超预算高价股）\n - **大盘开关过滤**：上证指数 ≥ MA20×0.985 或上涨宽度 ≥ 58%（冰点强修复可提前出击）\n-- **开仓触发形态**：趋势回踩低吸（站稳MA20、BIAS5在-2.5%~+5.5%、无长上影）\n-- **量化准入门槛**：综合分 `≥ 60` ｜ 5日线乖离 `BIAS5 ≤ 8.5%` ｜ 量比 `≥ 0.85` ｜ 20日动量 `≥ -2.0%` ｜ `RSI14 ≤ 72`\n+- **开仓触发形态**：恐慌超跌反抽（RSI低位或10日超跌、放量转强且宽度修复）\n+- **量化准入门槛**：综合分 `≥ 58` ｜ 5日线乖离 `BIAS5 ≤ 8.5%` ｜ 量比 `≥ 0.85` ｜ 20日动量 `≥ -2.0%` ｜ `RSI14 ≤ 72`\n - **五因子进化权重**：大盘体制 `22%` · 情绪宽度 `18%` · 行业主线相对强度 `22%` · 主力资金与量价 `23%` · 技术筹码 `15%`\n - **风控与动态出场纪律**：\n-  - 刚性止损：**`-5.0%`**（跳空低开直接按开盘承接执行，绝不补仓摊平）\n-  - 动态移动止盈：浮盈达到 **`+6.0%`** 后激活，自持仓最高点回撤 **`3.5%`** 立刻止盈锁利\n-  - 终极目标止盈：**`+14.0%`**\n-  - 最大持股周期：**`10 个交易日`**（到期不加速立即换回现金，提升资金周转）\n+  - 刚性止损：**`-4.5%`**（跳空低开直接按开盘承接执行，绝不补仓摊平）\n+  - 动态移动止盈：浮盈达到 **`+5.0%`** 后激活，自持仓最高点回撤 **`2.5%`** 立刻止盈锁利\n+  - 终极目标止盈：**`+12.0%`**\n+  - 最大持股周期：**`7 个交易日`**（到期不加速立即换回现金，提升资金周转）\n   - 破位强制离场：`关闭（个股独立止盈止损，避免误杀逆势强趋势股）`\n \n@@ -30,12 +30,18 @@\n \n ## 三、本代自主进化改动记录（相比上一代）\n-- `market_filter`: `sh_above_ma20` → `trend_or_rebound`\n+- `stop_loss_pct`: `5.0` → `4.5`\n+- `take_profit_pct`: `14.0` → `12.0`\n+- `trailing_trigger_pct`: `6.0` → `5.0`\n+- `trailing_dd_pct`: `3.5` → `2.5`\n+- `max_hold_days`: `10` → `7`\n+- `entry_mode`: `trend_pullback` → `oversold_rebound`\n+- `score_threshold`: `60` → `58`\n \n ---\n \n ## 四、已内化的实战经验与教训（错题本铁律）\n-1. 在第3代进化：优化大盘开关与冰点修复捕捉中测试了 4 套完全自由突变方案，最优子代为「冰点修复可提前出击」：收益 -17.59% → -11.19%，适应度变化 +19.98。\n-2. 实证反馈：出场结构 {'STOP_LOSS': 13, 'TRAILING_STOP': 11, 'MAX_HOLD': 15}，平均盈利 +3.74% vs 平均亏损 -3.43%，盈亏比 0.58。\n-3. 核心保留经验：截断亏损、让趋势利润通过移动止盈奔跑，避免在震荡市被过窄硬止盈封顶。\n+1. 滚动遗传锦标赛（近6月42% + 近35日58%近期权重）从 12 组突变子代中筛出新优胜策略「弱市超跌冰点狙击」，综合适应度提升 +6.12。\n+2. 近35日近期体制表现：收益 -0.95%（超额 +1.88%，最大回撤 -2.75%）；全6月累计超额 +6.52%。\n+3. 影子决策反馈：踏空预警！跳过标的均值飙涨 +7.12%（沪深300 +0.68%）\n \n ---"
+    }
+  ]
+}
