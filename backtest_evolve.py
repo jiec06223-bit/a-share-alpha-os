@@ -56,8 +56,17 @@ UNIVERSE = [
 
 def _fetch_one_kline(symbol: str, count: int = 160) -> List[Dict[str, Any]]:
     url = f"https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param={symbol},day,,,{count},qfq"
-    r = requests.get(url, headers=HEADERS, timeout=8)
-    data = r.json().get("data", {}).get(symbol, {})
+    data = {}
+    for attempt in range(3):
+        try:
+            r = requests.get(url, headers=HEADERS, timeout=10)
+            if r.text and r.text.strip().startswith("{"):
+                data = r.json().get("data", {}).get(symbol, {})
+                if data:
+                    break
+        except Exception:
+            pass
+        time.sleep(0.6 * (attempt + 1))
     rows = data.get("qfqday") or data.get("day") or []
     out = []
     for row in rows:
@@ -80,14 +89,16 @@ def _fetch_one_kline(symbol: str, count: int = 160) -> List[Dict[str, Any]]:
 def fetch_or_load_dataset(force_refresh: bool = False) -> Dict[str, Any]:
     os.makedirs(DATA_DIR, exist_ok=True)
     today_str = dt.datetime.now().strftime("%Y-%m-%d")
-    if not force_refresh and os.path.exists(HIST_CACHE_PATH):
+    cached: Optional[Dict[str, Any]] = None
+    if os.path.exists(HIST_CACHE_PATH):
         try:
             with open(HIST_CACHE_PATH, "r", encoding="utf-8") as f:
                 cached = json.load(f)
-            if cached.get("fetched_on") == today_str and len(cached.get("stocks", {})) >= 25:
-                return cached
         except Exception:
-            pass
+            cached = None
+
+    if not force_refresh and cached and cached.get("fetched_on") == today_str and len(cached.get("stocks", {})) >= 25:
+        return cached
 
     all_syms = [(s, n, True) for s, n in INDICES.items()] + [(s, n, False) for s, n in UNIVERSE]
     indices_map: Dict[str, Dict[str, Any]] = {}
@@ -101,7 +112,7 @@ def fetch_or_load_dataset(force_refresh: bool = False) -> Dict[str, Any]:
         except Exception:
             return sym, name, is_idx, []
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=10) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
         for sym, name, is_idx, bars in ex.map(_task, all_syms):
             if len(bars) >= 80:
                 rec = {"symbol": sym, "code": sym[2:], "name": name, "bars": bars}
@@ -109,6 +120,22 @@ def fetch_or_load_dataset(force_refresh: bool = False) -> Dict[str, Any]:
                     indices_map[sym] = rec
                 else:
                     stocks_map[sym] = rec
+
+    # Resilient fallback: merge with committed hist_cache.json if Tencent throttled GitHub's shared IP
+    if ("sh000300" not in indices_map or "sh000001" not in indices_map or len(stocks_map) < 20) and cached:
+        print(f"[BacktestEvolve] Fresh fetch partial (idx={len(indices_map)}, stk={len(stocks_map)}); merging/falling back to committed hist_cache.json ({cached.get('fetched_on')}).")
+        merged_idx = dict(cached.get("indices") or {})
+        merged_idx.update(indices_map)
+        merged_stk = dict(cached.get("stocks") or {})
+        merged_stk.update(stocks_map)
+        if "sh000300" in merged_idx and "sh000001" in merged_idx and len(merged_stk) >= 15:
+            dates = [b["date"] for b in merged_idx["sh000001"]["bars"]]
+            return {
+                "fetched_on": cached.get("fetched_on", today_str),
+                "dates": dates,
+                "indices": merged_idx,
+                "stocks": merged_stk,
+            }
 
     if "sh000300" not in indices_map or "sh000001" not in indices_map:
         raise RuntimeError("无法获取上证指数或沪深300历史K线数据")
