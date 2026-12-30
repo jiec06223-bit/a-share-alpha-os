@@ -93,7 +93,7 @@ def list_llm_providers() -> List[Dict[str, str]]:
         })
 
     if os.environ.get("GEMINI_API_KEY", "").strip():
-        g_model = _env("GEMINI_MODEL", "gemini-2.5-flash")
+        g_model = _env("GEMINI_MODEL", "gemini-3.5-flash-lite")
         chain.append({
             "provider": "gemini",
             "name": "Gemini",
@@ -102,7 +102,7 @@ def list_llm_providers() -> List[Dict[str, str]]:
             "model": g_model,
         })
         # Secondary Gemini alias if primary model name returns 404
-        alt_g = "gemini-2.5-flash-lite" if g_model != "gemini-2.5-flash-lite" else "gemini-flash-latest"
+        alt_g = "gemini-flash-latest" if g_model != "gemini-flash-latest" else "gemini-3.5-flash"
         chain.append({
             "provider": "gemini",
             "name": "Gemini",
