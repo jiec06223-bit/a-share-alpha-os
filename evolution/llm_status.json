@@ -1,25 +1,31 @@
 {
-  "updated_at": "2026-12-30 16:12:50 CST",
+  "updated_at": "2026-12-30 16:17:42 CST",
   "phase": "review_1520",
   "chain_label": "Gemini(免费优先) → DeepSeek → 量化遗传兜底",
-  "last_used": "大模型均未响应 → 已回退纯量化遗传引擎",
-  "fallback_triggered": false,
+  "last_used": "DeepSeek (deepseek-flash) [Gemini额度耗尽/异常→已自动切换]",
+  "fallback_triggered": true,
   "last_attempts": [
     {
       "provider": "Gemini",
-      "model": "",
+      "model": "gemini-2.5-flash",
       "status": "FAILED",
       "error_code": "HTTP_ERROR",
-      "detail": "Gemini 请求异常 (HTTP 404): ",
-      "time": "2026-12-30 16:12:48 CST"
+      "detail": "Gemini 请求异常 (HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-l",
+      "time": "2026-12-30 16:17:03 CST"
+    },
+    {
+      "provider": "Gemini",
+      "model": "gemini-2.5-flash-lite",
+      "status": "FAILED",
+      "error_code": "HTTP_ERROR",
+      "detail": "Gemini 请求异常 (HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-fl",
+      "time": "2026-12-30 16:17:04 CST"
     },
     {
       "provider": "DeepSeek",
-      "model": "",
-      "status": "FAILED",
-      "error_code": "HTTP_ERROR",
-      "detail": "DeepSeek 请求异常 (HTTP 400): {\"error\":{\"message\":\"The supported API model names are deepseek-flash, deepseek-v4-pro, but you passed . (request_id: 87d6fb11-258e-4c0a-b529-5e1bff374149)\",\"type\":\"invalid_r",
-      "time": "2026-12-30 16:12:50 CST"
+      "model": "deepseek-flash",
+      "status": "OK",
+      "time": "2026-12-30 16:17:42 CST"
     }
   ],
   "deepseek_balance": {
@@ -31,17 +37,8 @@
     "granted_balance": 0.0,
     "topped_up_balance": 4.75,
     "low_balance": false,
-    "checked_at": "2026-12-30 16:12:46 CST"
+    "checked_at": "2026-12-30 16:17:03 CST"
   },
-  "billing_alerts": [
-    {
-      "provider": "ALL_LLM",
-      "severity": "danger",
-      "code": "ALL_FAILED",
-      "message": "所有已配置的大模型（Gemini / DeepSeek）均调用失败，本次已自动回退到纯量化遗传引擎保底运行。请检查额度或余额！",
-      "top_up_url": "https://platform.deepseek.com/top_up",
-      "time": "2026-12-30 16:12:50 CST"
-    }
-  ],
+  "billing_alerts": [],
   "wechat_channels": []
 }

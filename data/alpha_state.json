@@ -1,7 +1,7 @@
 {
-  "version": "v4.5",
-  "iteration_count": 5,
-  "updated_at": "2026-12-30 11:33:02",
+  "version": "v4.6",
+  "iteration_count": 6,
+  "updated_at": "2026-12-30 16:17:42",
   "account_config": {
     "capital_wan": 10.0,
     "max_risk_per_trade_pct": 2.0,
@@ -39,6 +39,18 @@
     }
   ],
   "changelog": [
+    {
+      "version": "v4.6",
+      "time": "2026-12-30 16:17:42",
+      "summary": "同步自主进化 Gen 9 (live): 今日市场处于M5恐慌冰点/政策底博弈，情绪温度20.5、涨跌家数1365:4139、中位跌幅-1.79%，红灯强制空仓，",
+      "weights": {
+        "macro": 0.22,
+        "sentiment": 0.18,
+        "industry": 0.22,
+        "flow": 0.23,
+        "technical": 0.15
+      }
+    },
     {
       "version": "v4.5",
       "time": "2026-12-30 11:33:02",
