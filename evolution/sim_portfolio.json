@@ -2,7 +2,7 @@
   "initial_cash": 100000.0,
   "cash": 100000.0,
   "start_date": "2026-12-25",
-  "updated_at": "2026-12-30 16:16:55",
+  "updated_at": "2026-12-30 16:21:01",
   "hs300_base_price": 3902.84,
   "positions": [],
   "trades": [],
@@ -106,7 +106,7 @@
       "cum_return_pct": 0.0,
       "hs300_price": 3950.52,
       "hs300_cum_pct": 1.22,
-      "active_gen": 8,
+      "active_gen": 9,
       "action_summary": "空仓避险"
     }
   ],

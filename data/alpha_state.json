@@ -1,7 +1,7 @@
 {
-  "version": "v4.6",
-  "iteration_count": 6,
-  "updated_at": "2026-12-30 16:17:42",
+  "version": "v4.7",
+  "iteration_count": 7,
+  "updated_at": "2026-12-30 16:22:29",
   "account_config": {
     "capital_wan": 10.0,
     "max_risk_per_trade_pct": 2.0,
@@ -39,6 +39,18 @@
     }
   ],
   "changelog": [
+    {
+      "version": "v4.7",
+      "time": "2026-12-30 16:22:29",
+      "summary": "同步自主进化 Gen 10 (live): 2026-12-30 市场处于 M5 绝对冰点+红灯，Gen 9 全程空仓（现金 100,000，收益 0.00% vs",
+      "weights": {
+        "macro": 0.22,
+        "sentiment": 0.18,
+        "industry": 0.22,
+        "flow": 0.23,
+        "technical": 0.15
+      }
+    },
     {
       "version": "v4.6",
       "time": "2026-12-30 16:17:42",

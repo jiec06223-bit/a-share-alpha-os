@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-12-30 16:17:42 CST",
+  "updated_at": "2026-12-30 16:22:29 CST",
   "phase": "review_1520",
   "chain_label": "Gemini(免费优先) → DeepSeek → 量化遗传兜底",
   "last_used": "DeepSeek (deepseek-flash) [Gemini额度耗尽/异常→已自动切换]",
@@ -7,25 +7,25 @@
   "last_attempts": [
     {
       "provider": "Gemini",
-      "model": "gemini-2.5-flash",
+      "model": "gemini-3.5-flash-lite",
       "status": "FAILED",
       "error_code": "HTTP_ERROR",
-      "detail": "Gemini 请求异常 (HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash is no longer available to new users. Please update your code to use models/gemini-3.5-flash-l",
-      "time": "2026-12-30 16:17:03 CST"
+      "detail": "Gemini 请求异常 (HTTP 503): {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\"",
+      "time": "2026-12-30 16:21:14 CST"
     },
     {
       "provider": "Gemini",
-      "model": "gemini-2.5-flash-lite",
+      "model": "gemini-flash-latest",
       "status": "FAILED",
       "error_code": "HTTP_ERROR",
-      "detail": "Gemini 请求异常 (HTTP 404): {\n  \"error\": {\n    \"code\": 404,\n    \"message\": \"This model models/gemini-2.5-flash-lite is no longer available to new users. Please update your code to use models/gemini-3.5-fl",
-      "time": "2026-12-30 16:17:04 CST"
+      "detail": "Gemini 请求异常 (HTTP 503): {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\"",
+      "time": "2026-12-30 16:21:24 CST"
     },
     {
       "provider": "DeepSeek",
       "model": "deepseek-flash",
       "status": "OK",
-      "time": "2026-12-30 16:17:42 CST"
+      "time": "2026-12-30 16:22:29 CST"
     }
   ],
   "deepseek_balance": {
@@ -33,11 +33,11 @@
     "is_available": true,
     "currency": "CNY",
     "symbol": "¥",
-    "total_balance": 4.75,
+    "total_balance": 4.7,
     "granted_balance": 0.0,
-    "topped_up_balance": 4.75,
+    "topped_up_balance": 4.7,
     "low_balance": false,
-    "checked_at": "2026-12-30 16:17:03 CST"
+    "checked_at": "2026-12-30 16:21:11 CST"
   },
   "billing_alerts": [],
   "wechat_channels": []
