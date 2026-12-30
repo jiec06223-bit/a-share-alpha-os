@@ -45,6 +45,91 @@ import wechat_notifier as wn
 
 DOCS_DIR = os.path.join(BASE_DIR, "docs")
 STATIC_DIR = os.path.join(BASE_DIR, "static")
+LLM_STATUS_PATH = os.path.join(sb.EVO_DIR, "llm_status.json")
+
+
+def load_llm_status() -> Dict[str, Any]:
+    if os.path.isfile(LLM_STATUS_PATH):
+        try:
+            with open(LLM_STATUS_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    _, chain_lbl = lc.has_llm_key()
+    return {
+        "updated_at": "",
+        "chain_label": chain_lbl,
+        "last_used": "待首次云端调用",
+        "fallback_triggered": False,
+        "last_attempts": [],
+        "deepseek_balance": None,
+        "billing_alerts": [],
+        "wechat_channels": wn.configured_channels(),
+    }
+
+
+def save_llm_status_and_alert(phase_label: str, ds_balance: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    _, chain_lbl = lc.has_llm_key()
+    rep = lc.get_call_report()
+    prev = load_llm_status()
+
+    used_p = rep.get("used_provider")
+    used_m = rep.get("used_model")
+    if used_p:
+        last_used = f"{used_p} ({used_m})" + (" [Gemini额度耗尽/异常→已自动切换]" if rep.get("fallback_triggered") else " [免费优先直连]")
+    elif rep.get("attempts"):
+        last_used = "大模型均未响应 → 已回退纯量化遗传引擎"
+    else:
+        last_used = prev.get("last_used") or "纯量化遗传引擎"
+
+    alerts = rep.get("billing_alerts") or []
+    bal_obj = ds_balance if ds_balance is not None else prev.get("deepseek_balance")
+
+    status = {
+        "updated_at": now_cst().strftime("%Y-%m-%d %H:%M:%S CST"),
+        "phase": phase_label,
+        "chain_label": chain_lbl,
+        "last_used": last_used,
+        "fallback_triggered": bool(rep.get("fallback_triggered")),
+        "last_attempts": rep.get("attempts") or [],
+        "deepseek_balance": bal_obj,
+        "billing_alerts": alerts,
+        "wechat_channels": wn.configured_channels(),
+    }
+    os.makedirs(sb.EVO_DIR, exist_ok=True)
+    with open(LLM_STATUS_PATH, "w", encoding="utf-8") as f:
+        json.dump(status, f, ensure_ascii=False, indent=2)
+
+    # Write GitHub Actions warning annotation & step summary when running in CI
+    step_summary = os.environ.get("GITHUB_STEP_SUMMARY", "").strip()
+    summary_lines = [
+        f"### A-Share Alpha OS ({phase_label}) · 大脑路由状态",
+        f"- **调度链路**：`{chain_lbl}`",
+        f"- **本次实际执行**：`{last_used}`",
+    ]
+    if bal_obj and bal_obj.get("ok"):
+        summary_lines.append(f"- **DeepSeek 备用余额**：`{bal_obj.get('symbol', '¥')}{bal_obj.get('total_balance', 0):.2f}` (`{'可用' if bal_obj.get('is_available') else '不可用'}`)")
+    if alerts:
+        summary_lines.append("")
+        summary_lines.append("#### ⚠️ 额度 / 余额充值提醒")
+        for a in alerts:
+            msg = a.get("message", "")
+            url = a.get("top_up_url", "")
+            print(f"::warning title=AI API 充值/额度提醒 ({a.get('provider')})::{msg} {url}")
+            summary_lines.append(f"- **[{a.get('provider')}]** {msg}" + (f" → [立即充值]({url})" if url else ""))
+
+        # Immediately push WeChat recharge notification (deduplicated per run)
+        wc_lines = [f"- **[{a.get('provider')}]** {a.get('message')}" + (f"\n  - 充值入口：{a.get('top_up_url')}" if a.get("top_up_url") else "") for a in alerts]
+        wn.send_wechat_markdown("⚠️ 【A股AI提醒】大模型额度/余额告警（请及时充值）", "\n".join(wc_lines))
+
+    if step_summary:
+        try:
+            with open(step_summary, "a", encoding="utf-8") as sf:
+                sf.write("\n".join(summary_lines) + "\n\n")
+        except Exception:
+            pass
+
+    return status
 
 
 def now_cst() -> dt.datetime:
@@ -399,6 +484,7 @@ def export_cloud_site() -> str:
                 stock_snapshots[analysis["code"]] = analysis
 
     llm_ok, engine_label = lc.has_llm_key()
+    llm_status = load_llm_status()
     default_prompt = pb.build_dynamic_prompt("scan_now", ov["state"], ov)
 
     snapshot = {
@@ -407,6 +493,7 @@ def export_cloud_site() -> str:
         "generated_at": now_cst().strftime("%Y-%m-%d %H:%M:%S CST"),
         "engine_label": engine_label,
         "llm_enabled": llm_ok,
+        "llm_status": llm_status,
         "wechat_channels": wn.configured_channels(),
         "overview": ov,
         "funnel_response": {
@@ -432,6 +519,7 @@ def export_cloud_site() -> str:
                 "live_positions": live_pos,
             },
             "journals": journals_meta,
+            "llm_status": llm_status,
             "storage_root": "GitHub Cloud Auto-Sync (evolution/)",
         },
         "gen_prompts": gen_prompts,
@@ -560,7 +648,9 @@ def run_afternoon_1435(force: bool = False) -> Dict[str, Any]:
 
     executed_buys = []
     cash_reason = ""
+    lc.reset_call_report()
     llm_ok, engine_lbl = lc.has_llm_key()
+    llm_responded = False
 
     if open_slots > 0 and mkt_ok and cands:
         if llm_ok:
@@ -588,35 +678,39 @@ def run_afternoon_1435(force: bool = False) -> Dict[str, Any]:
                 },
             }, ensure_ascii=False)
             decision = lc.call_llm_json(sys_p, usr_p)
-            if decision and decision.get("action") == "BUY":
-                cand_map = {c["symbol"]: c for c in cands}
-                for b_item in (decision.get("buys") or [])[:open_slots]:
-                    sym = md.normalize_symbol(str(b_item.get("symbol", "")))
-                    c_info = cand_map.get(sym)
-                    if not c_info or c_info["affordable_lots"] < 1:
-                        continue
-                    lots = min(int(b_item.get("lots") or c_info["affordable_lots"]), c_info["affordable_lots"])
-                    if lots < 1:
-                        continue
-                    try:
-                        res = sb.execute_buy(
-                            symbol=sym, code=c_info["code"], name=c_info["name"], price=c_info["price"],
-                            lots=lots,
-                            stop_loss=float(b_item.get("stop_loss") or c_info["suggested_stop"]),
-                            target_price=float(b_item.get("target_price") or c_info["suggested_target"]),
-                            reason=str(b_item.get("reason") or f"LLM({engine_lbl}) 尾盘共振买入"),
-                            pattern=str(b_item.get("pattern") or c_info["swing_pattern"]),
-                            trade_date=today,
-                        )
-                        executed_buys.append(res["fill"])
-                        portfolio = res["portfolio"]
-                    except Exception as e:
-                        print(f"[14:35] Buy skipped ({sym}): {e}")
-            elif decision:
-                cash_reason = str(decision.get("cash_reason") or "大模型评估风险收益比不足，保持空仓")
+            if decision:
+                llm_responded = True
+                used_rep = lc.get_call_report()
+                used_tag = f"{used_rep['used_provider']}({used_rep['used_model']})" if used_rep.get("used_provider") else engine_lbl
+                if decision.get("action") == "BUY":
+                    cand_map = {c["symbol"]: c for c in cands}
+                    for b_item in (decision.get("buys") or [])[:open_slots]:
+                        sym = md.normalize_symbol(str(b_item.get("symbol", "")))
+                        c_info = cand_map.get(sym)
+                        if not c_info or c_info["affordable_lots"] < 1:
+                            continue
+                        lots = min(int(b_item.get("lots") or c_info["affordable_lots"]), c_info["affordable_lots"])
+                        if lots < 1:
+                            continue
+                        try:
+                            res = sb.execute_buy(
+                                symbol=sym, code=c_info["code"], name=c_info["name"], price=c_info["price"],
+                                lots=lots,
+                                stop_loss=float(b_item.get("stop_loss") or c_info["suggested_stop"]),
+                                target_price=float(b_item.get("target_price") or c_info["suggested_target"]),
+                                reason=str(b_item.get("reason") or f"{used_tag} 尾盘共振买入"),
+                                pattern=str(b_item.get("pattern") or c_info["swing_pattern"]),
+                                trade_date=today,
+                            )
+                            executed_buys.append(res["fill"])
+                            portfolio = res["portfolio"]
+                        except Exception as e:
+                            print(f"[14:35] Buy skipped ({sym}): {e}")
+                else:
+                    cash_reason = str(decision.get("cash_reason") or f"{used_tag} 评估风险收益比不足，保持空仓")
 
-        # Fallback / Quantitative execution if no LLM key (or LLM failed) and quant_eligible exists
-        if not llm_ok and not executed_buys and quant_eligible:
+        # Fallback / Quantitative execution if no LLM key (or ALL LLMs failed/out of quota) and quant_eligible exists
+        if (not llm_ok or not llm_responded) and not executed_buys and quant_eligible:
             for c_info in quant_eligible[:min(open_slots, 1)]:
                 try:
                     res = sb.execute_buy(
@@ -633,6 +727,9 @@ def run_afternoon_1435(force: bool = False) -> Dict[str, Any]:
                 except Exception as e:
                     print(f"[14:35] Quant buy skipped: {e}")
 
+    ds_bal = lc.check_deepseek_balance() if lc.get_call_report().get("fallback_triggered") or lc.get_call_report().get("billing_alerts") else None
+    llm_st = save_llm_status_and_alert("afternoon_1435", ds_balance=ds_bal)
+
     if not executed_buys and not portfolio.get("positions"):
         if not cash_reason:
             if not mkt_ok:
@@ -646,7 +743,7 @@ def run_afternoon_1435(force: bool = False) -> Dict[str, Any]:
     # WeChat 14:35 Push
     sh_q = mkt["quotes"].get("sh000001", {})
     md_lines = [
-        f"- **日期 / 大脑**：`{today} 14:35` · **Gen {gen_id}** ({engine_lbl})",
+        f"- **日期 / 大脑**：`{today} 14:35` · **Gen {gen_id}** ({llm_st['last_used']})",
         f"- **大盘与情绪**：上证 `{sh_q.get('price', '--')}` (`{sh_q.get('change_pct', 0):+.2f}%`) ｜ `{gate['light_label']}` ｜ `{macro['sentiment_temp']}° {macro['phase_name']}`",
         f"- **市场宽度**：上涨 `{breadth['up_count']}` ({breadth['up_ratio']}%) / 下跌 `{breadth['down_count']}` ｜ 中位数 `{breadth['median_chg']:+.2f}%`",
     ]
@@ -707,7 +804,9 @@ def run_review_1520(force: bool = False) -> Dict[str, Any]:
     print("[15:20] Running Engine 1: Rolling Walk-Forward Genetic Strategy Tournament...")
     quant_res = run_rolling_genetic_tournament(strat, portfolio["stats"], force_refresh_data=True)
 
-    # 3. Engine 2: Cloud LLM Self-Reflection & Unrestricted Prompt Evolution (with Quant Fallback)
+    # 3. Engine 2: Cloud LLM Self-Reflection & Unrestricted Prompt Evolution (Gemini Free First -> DeepSeek Fallback -> Quant Fallback)
+    lc.reset_call_report()
+    ds_bal = lc.check_deepseek_balance()  # 0-token free pre-check so user always knows backup balance
     llm_ok, engine_lbl = lc.has_llm_key()
     evolved_entry = None
     journal_md = ""
@@ -805,6 +904,15 @@ def run_review_1520(force: bool = False) -> Dict[str, Any]:
         )
 
     active_gen_now = sb.get_active_gen_id()
+    llm_st = save_llm_status_and_alert("review_1520", ds_balance=ds_bal)
+    bal_line = ""
+    if ds_bal and ds_bal.get("ok"):
+        bal_line = f" ｜ DeepSeek 备用余额 `{ds_bal.get('symbol', '¥')}{ds_bal.get('total_balance', 0):.2f}`"
+    alert_block = ""
+    if llm_st.get("billing_alerts"):
+        alert_block = "\n\n> **⚠️ 额度/余额充值提醒**：\n" + "\n".join(
+            f"> - [{a['provider']}] {a['message']} ({a.get('top_up_url', '')})" for a in llm_st["billing_alerts"]
+        )
 
     # Build comprehensive daily journal if LLM didn't write one
     if not journal_md:
@@ -822,9 +930,9 @@ def run_review_1520(force: bool = False) -> Dict[str, Any]:
         )
         journal_md = f"""# AI 云端自主复盘与策略进化日记 · {today}
 
-> **驱动引擎**：`{engine_lbl}` ｜ **当前激活代数**：`Gen {active_gen_now}`
+> **大脑路由**：`{llm_st['last_used']}`{bal_line} ｜ **当前激活代数**：`Gen {active_gen_now}`
 > **模拟总资产**：`¥{nav_pt['equity']:,.2f}`（现金 `¥{nav_pt['cash']:,.2f}` / 持仓 `¥{nav_pt['holdings_val']:,.2f}`）
-> **累计收益率**：**`{nav_pt['cum_return_pct']:+.2f}%`** vs 同期沪深300 **`{nav_pt['hs300_cum_pct']:+.2f}%`**
+> **累计收益率**：**`{nav_pt['cum_return_pct']:+.2f}%`** vs 同期沪深300 **`{nav_pt['hs300_cum_pct']:+.2f}%`**{alert_block}
 
 ---
 
@@ -848,13 +956,17 @@ def run_review_1520(force: bool = False) -> Dict[str, Any]:
 {top_t}
 """
 
+    # Append LLM routing & billing status footer even when LLM authored the journal
+    if f"大脑路由" not in journal_md:
+        journal_md = journal_md.rstrip() + f"\n\n---\n> **本次大脑实际调用**：`{llm_st['last_used']}`{bal_line}{alert_block}\n"
+
     journal_path = sb.write_journal(today, journal_md, append=False)
     export_cloud_site()
 
     # Push 15:20 WeChat Evolution Report
     evo_badge = f"🧬 进化至 Gen {evolved_entry['gen_id']}" if evolved_entry else f"保持 Gen {active_gen_now}"
     wc_lines = [
-        f"- **日期 / 引擎**：`{today} 15:20` · `{engine_lbl}`",
+        f"- **日期 / 大脑**：`{today} 15:20` · `{llm_st['last_used']}`{bal_line}",
         f"- **模拟仓总资产**：**`¥{nav_pt['equity']:,.2f}`** (`{nav_pt['cum_return_pct']:+.2f}%` vs 沪深300 `{nav_pt['hs300_cum_pct']:+.2f}%`)",
         f"- **今日盘面**：`{macro['sentiment_temp']}° {macro['phase_name']}` ｜ `{gate['light_label']}` ｜ 中位数 `{breadth['median_chg']:+.2f}%`",
         f"- **进化结果**：**{evo_badge}**" + (f" — `{evolved_entry['style_name']}`" if evolved_entry else "（当前参数在近期窗口仍为最优）"),
@@ -870,6 +982,7 @@ def run_review_1520(force: bool = False) -> Dict[str, Any]:
         "nav_point": nav_pt,
         "evolved": bool(evolved_entry),
         "active_gen": active_gen_now,
+        "llm_status": llm_st,
         "quant_tournament": {
             "should_promote": quant_res["should_promote"],
             "beat_margin": quant_res["beat_margin"],
