@@ -36,6 +36,7 @@
       </nav>
 
       <div class="top-controls">
+        <button id="openBindWechatBtn" class="btn btn-sm btn-gold" title="一键加密绑定微信推送与云端大模型">🔔 绑定微信推送</button>
         <span id="sessionBadge" class="pill"><span class="pulse-dot"></span><span id="sessionText">连接实时端口...</span></span>
         <button id="autoRefreshBtn" class="btn btn-sm" title="自动刷新开关">自动刷新: 开 (<span id="refreshCountdown" class="mono">20</span>s)</button>
         <button id="manualRefreshBtn" class="btn btn-sm btn-primary">↻ 刷新全市场</button>
@@ -51,6 +52,9 @@
   </header>
 
   <main class="main-wrap">
+    <!-- Global AI Quota / Recharge Alert Banner (auto-shown when Gemini/DeepSeek needs recharge) -->
+    <div id="globalBillingAlert" style="display:none;margin-bottom:14px;"></div>
+
     <!-- ==================== TAB 1: DAILY MARKET GATE & SWING FUNNEL ==================== -->
     <section id="tab-dashboard" class="tab-panel active">
       <!-- HERO: DAILY MASTER VERDICT BANNER (BUY vs CASH) -->
@@ -483,6 +487,9 @@
         <button id="refreshAutoEvoBtn" class="btn btn-sm btn-primary">↻ 刷新自主模拟与进化树</button>
       </div>
 
+      <!-- AI Brain Routing & Balance Monitor Bar -->
+      <div id="llmStatusBar" class="alert-chip alert-ok mt-12" style="display:none;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"></div>
+
       <!-- Dual Charts: 6-Month Pre-Evolution vs Live ¥100k Equity -->
       <div class="grid-2 mt-16">
         <div class="card">
@@ -647,6 +654,34 @@
       <div style="display:flex;gap:8px;justify-content:flex-end;">
         <button id="cancelManualPredBtn" class="btn">取消</button>
         <button id="confirmManualPredBtn" class="btn btn-gold">确认登记并开启实时盯盘</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="bindWechatModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div class="card-header">
+        <div class="card-title">🔔 一键加密同步微信推送 & 云端大模型</div>
+        <button id="closeBindWechatModal" class="btn btn-sm">✕</button>
+      </div>
+      <div class="alert-chip alert-info mb-12">
+        密钥直接从你本机加密写入 GitHub 云端 Secrets（<code>jiec06223-bit/a-share-alpha-os</code>），对外完全不可见，绑定成功会立刻给你手机微信发一条测试通知！
+      </div>
+      <div class="form-group">
+        <label>PushPlus 微信推送 Token（可选，已绑定过可留空）</label>
+        <input id="bindPushplusInput" type="password" placeholder="粘贴手机微信里复制的 32位 Token" />
+      </div>
+      <div class="form-group">
+        <label>Google Gemini API Key（推荐 · 自带免费额度，以 AIzaSy... 开头）</label>
+        <input id="bindGeminiInput" type="password" placeholder="AIzaSy... (从 aistudio.google.com/apikey 免费创建)" />
+      </div>
+      <div class="form-group">
+        <label>可选：DeepSeek API Key（若已填 Gemini 可留空）</label>
+        <input id="bindDeepseekInput" type="password" placeholder="sk-..." />
+      </div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button id="cancelBindWechatBtn" class="btn">取消</button>
+        <button id="confirmBindWechatBtn" class="btn btn-primary">⚡ 加密上云并发送微信测试消息</button>
       </div>
     </div>
   </div>
