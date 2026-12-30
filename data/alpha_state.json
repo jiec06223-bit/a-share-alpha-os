@@ -1,7 +1,7 @@
 {
-  "version": "v4.4",
-  "iteration_count": 4,
-  "updated_at": "2026-12-30 11:19:14",
+  "version": "v4.5",
+  "iteration_count": 5,
+  "updated_at": "2026-12-30 11:33:02",
   "account_config": {
     "capital_wan": 10.0,
     "max_risk_per_trade_pct": 2.0,
@@ -39,6 +39,18 @@
     }
   ],
   "changelog": [
+    {
+      "version": "v4.5",
+      "time": "2026-12-30 11:33:02",
+      "summary": "同步自主进化 Gen 8 (live): 2026-12-30 量化遗传引擎自主晋升 [双核集中高赔率跟踪] (适应度 +5.19)",
+      "weights": {
+        "macro": 0.22,
+        "sentiment": 0.18,
+        "industry": 0.22,
+        "flow": 0.23,
+        "technical": 0.15
+      }
+    },
     {
       "version": "v4.4",
       "time": "2026-12-30 11:19:14",
