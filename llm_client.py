@@ -74,6 +74,11 @@ def _add_billing_alert(provider: str, severity: str, code: str, message: str, to
     })
 
 
+def _env(key: str, default: str) -> str:
+    val = (os.environ.get(key) or "").strip()
+    return val if val else default
+
+
 def list_llm_providers() -> List[Dict[str, str]]:
     """Return ordered failover list: Gemini free tier FIRST, then DeepSeek fallback."""
     chain: List[Dict[str, str]] = []
@@ -81,19 +86,29 @@ def list_llm_providers() -> List[Dict[str, str]]:
     if os.environ.get("LLM_API_KEY", "").strip():
         chain.append({
             "provider": "openai_compat",
-            "name": os.environ.get("LLM_PROVIDER_NAME", "CustomLLM"),
+            "name": _env("LLM_PROVIDER_NAME", "CustomLLM"),
             "api_key": os.environ["LLM_API_KEY"].strip(),
-            "base_url": os.environ.get("LLM_BASE_URL", "https://api.deepseek.com/v1").strip().rstrip("/"),
-            "model": os.environ.get("LLM_MODEL", "deepseek-chat").strip(),
+            "base_url": _env("LLM_BASE_URL", "https://api.deepseek.com/v1").rstrip("/"),
+            "model": _env("LLM_MODEL", "deepseek-flash"),
         })
 
     if os.environ.get("GEMINI_API_KEY", "").strip():
+        g_model = _env("GEMINI_MODEL", "gemini-2.5-flash")
         chain.append({
             "provider": "gemini",
             "name": "Gemini",
             "api_key": os.environ["GEMINI_API_KEY"].strip(),
             "base_url": "https://generativelanguage.googleapis.com/v1beta",
-            "model": os.environ.get("GEMINI_MODEL", "gemini-2.5-flash").strip(),
+            "model": g_model,
+        })
+        # Secondary Gemini alias if primary model name returns 404
+        alt_g = "gemini-2.5-flash-lite" if g_model != "gemini-2.5-flash-lite" else "gemini-flash-latest"
+        chain.append({
+            "provider": "gemini",
+            "name": "Gemini",
+            "api_key": os.environ["GEMINI_API_KEY"].strip(),
+            "base_url": "https://generativelanguage.googleapis.com/v1beta",
+            "model": alt_g,
         })
 
     if os.environ.get("DEEPSEEK_API_KEY", "").strip():
@@ -102,7 +117,7 @@ def list_llm_providers() -> List[Dict[str, str]]:
             "name": "DeepSeek",
             "api_key": os.environ["DEEPSEEK_API_KEY"].strip(),
             "base_url": "https://api.deepseek.com/v1",
-            "model": os.environ.get("DEEPSEEK_MODEL", "deepseek-chat").strip(),
+            "model": _env("DEEPSEEK_MODEL", "deepseek-flash"),
         })
 
     if os.environ.get("DASHSCOPE_API_KEY", "").strip():
@@ -111,7 +126,7 @@ def list_llm_providers() -> List[Dict[str, str]]:
             "name": "Qwen-DashScope",
             "api_key": os.environ["DASHSCOPE_API_KEY"].strip(),
             "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
-            "model": os.environ.get("DASHSCOPE_MODEL", "qwen-plus").strip(),
+            "model": _env("DASHSCOPE_MODEL", "qwen-plus"),
         })
 
     if os.environ.get("OPENAI_API_KEY", "").strip():
@@ -119,8 +134,8 @@ def list_llm_providers() -> List[Dict[str, str]]:
             "provider": "openai_compat",
             "name": "OpenAI",
             "api_key": os.environ["OPENAI_API_KEY"].strip(),
-            "base_url": os.environ.get("OPENAI_BASE_URL", "https://api.openai.com/v1").strip().rstrip("/"),
-            "model": os.environ.get("OPENAI_MODEL", "gpt-4o").strip(),
+            "base_url": _env("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/"),
+            "model": _env("OPENAI_MODEL", "gpt-4o"),
         })
 
     return chain
@@ -136,11 +151,12 @@ def has_llm_key() -> Tuple[bool, str]:
     chain = list_llm_providers()
     if not chain:
         return False, "纯量化遗传进化引擎 (未配置大模型API Key)"
-    names = " → ".join(
-        f"{c['name']}(免费优先)" if c["name"] == "Gemini" and len(chain) > 1 else f"{c['name']}"
-        for c in chain
-    )
-    return True, f"{names} → 量化遗传兜底"
+    uniq: List[str] = []
+    for c in chain:
+        lbl = f"{c['name']}(免费优先)" if c["name"] == "Gemini" and len(set(x["name"] for x in chain)) > 1 else c["name"]
+        if lbl not in uniq:
+            uniq.append(lbl)
+    return True, f"{' → '.join(uniq)} → 量化遗传兜底"
 
 
 def check_deepseek_balance(low_cny_threshold: float = 2.0, low_usd_threshold: float = 0.3) -> Optional[Dict[str, Any]]:
@@ -317,7 +333,10 @@ def call_llm_json(system_prompt: str, user_prompt: str, temperature: float = 0.2
     if not chain:
         return None
 
+    skip_gemini = False
     for idx, cfg in enumerate(chain):
+        if skip_gemini and cfg["name"] == "Gemini":
+            continue
         # Retry only once for transient network/5xx errors; DO NOT retry 402/429/auth so failover is instant!
         parsed = None
         err_code = None
@@ -326,7 +345,7 @@ def call_llm_json(system_prompt: str, user_prompt: str, temperature: float = 0.2
             parsed, err_code, err_detail = _invoke_single(cfg, system_prompt, user_prompt, temperature, timeout)
             if parsed is not None:
                 break
-            if err_code in ("INSUFFICIENT_BALANCE", "QUOTA_EXHAUSTED", "AUTH_ERROR"):
+            if err_code in ("INSUFFICIENT_BALANCE", "QUOTA_EXHAUSTED", "AUTH_ERROR", "HTTP_ERROR"):
                 break
             if attempt == 0:
                 time.sleep(1.5)
@@ -340,9 +359,9 @@ def call_llm_json(system_prompt: str, user_prompt: str, temperature: float = 0.2
             })
             _LAST_REPORT["used_provider"] = cfg["name"]
             _LAST_REPORT["used_model"] = cfg["model"]
-            if idx > 0:
+            if cfg["name"] != "Gemini" and any(a["provider"] == "Gemini" for a in _LAST_REPORT["attempts"]):
                 _LAST_REPORT["fallback_triggered"] = True
-            print(f"[LLMClient] SUCCESS via {cfg['name']} ({cfg['model']})" + (" [fallback]" if idx > 0 else " [primary]"))
+            print(f"[LLMClient] SUCCESS via {cfg['name']} ({cfg['model']})" + (" [fallback]" if _LAST_REPORT["fallback_triggered"] else " [primary]"))
             return parsed
 
         # Record failure and emit billing alert when relevant
@@ -355,6 +374,8 @@ def call_llm_json(system_prompt: str, user_prompt: str, temperature: float = 0.2
             "time": _now_str(),
         })
         print(f"[LLMClient] FAILED {cfg['name']} ({cfg['model']}): {err_code} - {err_detail}")
+        if cfg["name"] == "Gemini" and err_code in ("QUOTA_EXHAUSTED", "AUTH_ERROR"):
+            skip_gemini = True
 
         if cfg["name"] == "DeepSeek" and err_code == "INSUFFICIENT_BALANCE":
             _add_billing_alert(
