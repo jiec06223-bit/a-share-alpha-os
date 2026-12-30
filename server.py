@@ -286,6 +286,11 @@ class AlphaRequestHandler(BaseHTTPRequestHandler):
                         "live_positions": live_pos,
                     },
                     "journals": sb.list_journals(),
+                    "llm_status": (
+                        json.load(open(os.path.join(sb.EVO_DIR, "llm_status.json"), "r", encoding="utf-8"))
+                        if os.path.isfile(os.path.join(sb.EVO_DIR, "llm_status.json"))
+                        else None
+                    ),
                     "storage_root": sb.EVO_DIR,
                 })
                 return
@@ -331,6 +336,43 @@ class AlphaRequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
         try:
             body = self._read_json_body()
+
+            if path == "/api/bind-wechat":
+                import subprocess
+                import wechat_notifier as wn
+                token = str(body.get("pushplus_token") or "").strip()
+                gemini_key = str(body.get("gemini_key") or "").strip()
+                deepseek_key = str(body.get("deepseek_key") or "").strip()
+                if not token and not gemini_key and not deepseek_key:
+                    raise ValueError("请至少输入一项密钥 (PushPlus Token / Gemini Key / DeepSeek Key)")
+                gh_cmd = r"C:\Users\天天\.gemini\config\plugins\github\skills\github\scripts\gh.cmd"
+                repo_slug = "jiec06223-bit/a-share-alpha-os"
+                synced = []
+                if token:
+                    p = subprocess.run([gh_cmd, "secret", "set", "PUSHPLUS_TOKEN", "-R", repo_slug], input=token.encode("utf-8"), capture_output=True)
+                    if p.returncode != 0:
+                        raise RuntimeError("同步 PUSHPLUS_TOKEN 到 GitHub 失败: " + p.stderr.decode("utf-8", "replace"))
+                    synced.append("PUSHPLUS_TOKEN")
+                    os.environ["PUSHPLUS_TOKEN"] = token
+                    os.environ["DASHBOARD_PUBLIC_URL"] = "https://jiec06223-bit.github.io/a-share-alpha-os/"
+                    wn.send_wechat_markdown(
+                        "🎉 A-Share Alpha OS 云端微信推送绑定成功！",
+                        "- **状态**：已加密写入你的 GitHub 云端仓库 (`jiec06223-bit/a-share-alpha-os`)\n"
+                        "- **自动播报时间**：每个交易日 **14:35 尾盘操作决策** + **15:20 收盘净值与策略自进化报告**\n"
+                        "- **当前大脑**：`Gen 7 · 弱市超跌冰点狙击`（10万模拟本金）",
+                    )
+                if gemini_key:
+                    pg = subprocess.run([gh_cmd, "secret", "set", "GEMINI_API_KEY", "-R", repo_slug], input=gemini_key.encode("utf-8"), capture_output=True)
+                    if pg.returncode != 0:
+                        raise RuntimeError("同步 GEMINI_API_KEY 失败: " + pg.stderr.decode("utf-8", "replace"))
+                    synced.append("GEMINI_API_KEY")
+                if deepseek_key:
+                    p2 = subprocess.run([gh_cmd, "secret", "set", "DEEPSEEK_API_KEY", "-R", repo_slug], input=deepseek_key.encode("utf-8"), capture_output=True)
+                    if p2.returncode != 0:
+                        raise RuntimeError("同步 DEEPSEEK_API_KEY 失败: " + p2.stderr.decode("utf-8", "replace"))
+                    synced.append("DEEPSEEK_API_KEY")
+                self._send_json({"ok": True, "synced": synced})
+                return
 
             if path == "/api/evolution/rollback":
                 target_gen = int(body.get("gen", 0))
