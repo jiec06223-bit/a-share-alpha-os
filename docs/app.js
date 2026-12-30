@@ -1584,6 +1584,36 @@ function bindEvents() {
       showToast("回滚失败: " + err.message);
     }
   });
+
+  // Bind WeChat Push Modal (local server -> GitHub Secrets + instant WeChat test push)
+  if (APP.isCloudStatic && $("openBindWechatBtn")) {
+    $("openBindWechatBtn").style.display = "none";
+  }
+  const closeBindModal = () => $("bindWechatModal")?.classList.remove("open");
+  $("openBindWechatBtn")?.addEventListener("click", () => $("bindWechatModal")?.classList.add("open"));
+  $("closeBindWechatModal")?.addEventListener("click", closeBindModal);
+  $("cancelBindWechatBtn")?.addEventListener("click", closeBindModal);
+  $("confirmBindWechatBtn")?.addEventListener("click", async () => {
+    const pp = $("bindPushplusInput").value.trim();
+    const gm = $("bindGeminiInput")?.value.trim() || "";
+    const ds = $("bindDeepseekInput").value.trim();
+    if (!pp && !gm && !ds) return showToast("请至少粘贴一项密钥");
+    $("confirmBindWechatBtn").disabled = true;
+    $("confirmBindWechatBtn").textContent = "正在加密上云...";
+    try {
+      const res = await apiPost("/api/bind-wechat", { pushplus_token: pp, gemini_key: gm, deepseek_key: ds });
+      closeBindModal();
+      $("bindPushplusInput").value = "";
+      if ($("bindGeminiInput")) $("bindGeminiInput").value = "";
+      $("bindDeepseekInput").value = "";
+      showToast(`🎉 已加密同步到 GitHub 云端 (${(res.synced || []).join(", ")})！`);
+    } catch (err) {
+      showToast("绑定失败: " + err.message);
+    } finally {
+      $("confirmBindWechatBtn").disabled = false;
+      $("confirmBindWechatBtn").textContent = "⚡ 加密上云并发送微信测试消息";
+    }
+  });
 }
 
 // =========================================================================
@@ -1691,6 +1721,52 @@ function drawMultiLineChart(canvasId, labels, seriesList, ySuffix = "%") {
   });
 }
 
+function renderBillingAlerts(llmStatus) {
+  const globalBox = $("globalBillingAlert");
+  const statusBar = $("llmStatusBar");
+  if (!llmStatus) {
+    if (globalBox) globalBox.style.display = "none";
+    if (statusBar) statusBar.style.display = "none";
+    return;
+  }
+
+  const alerts = llmStatus.billing_alerts || [];
+  if (globalBox) {
+    if (alerts.length) {
+      globalBox.style.display = "block";
+      globalBox.innerHTML = alerts.map((a) => {
+        const cls = a.severity === "danger" ? "alert-danger" : "alert-warn";
+        const link = a.top_up_url
+          ? ` <a href="${a.top_up_url}" target="_blank" rel="noopener" style="color:#fde68a;font-weight:700;text-decoration:underline;margin-left:8px;">👉 立即前往充值</a>`
+          : "";
+        return `<div class="alert-chip ${cls}" style="margin-top:0;margin-bottom:6px;">⚠️ <b>[${a.provider}] 大模型额度/余额提醒：</b>${a.message}${link}</div>`;
+      }).join("");
+    } else {
+      globalBox.style.display = "none";
+    }
+  }
+
+  if (statusBar) {
+    statusBar.style.display = "flex";
+    const bal = llmStatus.deepseek_balance;
+    let balTxt = "";
+    if (bal && bal.ok) {
+      const sym = bal.symbol || "¥";
+      const valCls = bal.low_balance ? "up" : "gold";
+      balTxt = ` ｜ DeepSeek 备用余额：<b class="mono ${valCls}">${sym}${Number(bal.total_balance || 0).toFixed(2)}</b>`;
+      if (bal.low_balance) {
+        balTxt += ` <a href="https://platform.deepseek.com/top_up" target="_blank" rel="noopener" style="color:#fda4af;text-decoration:underline;">[去充值]</a>`;
+      }
+    }
+    const wc = (llmStatus.wechat_channels || []).length ? `微信已绑 (${llmStatus.wechat_channels.join("/")})` : `微信未绑（可选）`;
+    statusBar.className = `alert-chip ${alerts.some((a) => a.severity === "danger") ? "alert-danger" : alerts.length ? "alert-warn" : "alert-ok"} mt-12`;
+    statusBar.innerHTML = `
+      <span>🧠 <b>大脑路由：</b>${llmStatus.chain_label || "Gemini 免费优先 → DeepSeek 兜底"} ｜ <b>上次调用：</b>${llmStatus.last_used || "待首次调用"}${balTxt}</span>
+      <span class="mono" style="font-size:11px;opacity:0.9;">${wc} · ${(llmStatus.updated_at || "").slice(5, 16)}</span>
+    `;
+  }
+}
+
 function renderAutoEvoTab(data) {
   const sp = data.sim_portfolio || {};
   const st = sp.stats || {};
@@ -1698,6 +1774,7 @@ function renderAutoEvoTab(data) {
   const activeGen = data.active_gen || 0;
 
   $("evoStorageRoot").textContent = data.storage_root || "E:\\A-Share-Alpha-OS\\evolution";
+  renderBillingAlerts(data.llm_status || APP.cloudSnap?.llm_status || null);
 
   const hsLivePct = sp.equity_curve?.length ? sp.equity_curve[sp.equity_curve.length - 1].hs300_cum_pct : 0;
   $("autoEvoKpiStrip").innerHTML = `
@@ -1929,6 +2006,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   await loadOverview(true);
   await loadDailyFunnel(true);
   if (APP.isCloudStatic) {
+    renderBillingAlerts(APP.cloudSnap?.llm_status || null);
     refreshCloudBrowserLiveTicks();
+  } else {
+    apiGet("/api/evolution").then((d) => renderBillingAlerts(d.llm_status || null)).catch(() => {});
   }
 });
