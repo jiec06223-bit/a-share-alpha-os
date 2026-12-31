@@ -54,6 +54,19 @@ def _to_float(val: Any, default: float = 0.0) -> float:
         return default
 
 
+def is_tradable_main_board(symbol: str, name: str = "") -> bool:
+    """
+    Strictly enforce user's real brokerage permissions:
+    ONLY Shanghai Main Board (sh60xxxx) and Shenzhen Main Board (sz00xxxx), non-ST, non-delisting.
+    Blocks ChiNext (sz300/301), STAR Market (sh688/689), and BSE (bj8/4/92).
+    """
+    sym = normalize_symbol(symbol)
+    nm = (name or "").upper()
+    if "ST" in nm or "退" in nm:
+        return False
+    return bool(re.match(r"^(sh60\d{4}|sz00\d{4})$", sym))
+
+
 def normalize_symbol(raw: str) -> str:
     """Convert 6-digit A-share code to Tencent prefixed symbol (sh/sz/bj)."""
     s = raw.strip().lower()
@@ -163,6 +176,10 @@ def parse_tencent_quote_line(line: str) -> Optional[Dict[str, Any]]:
 
     amount_wan = _to_float(p[37])
     amount_yi = round(amount_wan / 10000.0, 2)
+    # Exact intraday VWAP (分时均价线 = 成交额(元) / 成交股数) for A-share stocks
+    is_ashare_stk = bool(re.match(r"^(sh6|sz0|sz3|bj)", sym))
+    vwap = round((amount_wan * 10000.0) / (vol * 100.0), 3) if (is_ashare_stk and vol > 0 and amount_wan > 0) else 0.0
+    vwap_gap_pct = round((price - vwap) / vwap * 100.0, 2) if (vwap > 0 and price > 0) else 0.0
 
     return {
         "symbol": sym,
@@ -171,6 +188,9 @@ def parse_tencent_quote_line(line: str) -> Optional[Dict[str, Any]]:
         "price": price,
         "prev_close": prev_close,
         "open": open_p,
+        "vwap": vwap,
+        "vwap_gap_pct": vwap_gap_pct,
+        "above_vwap": bool(vwap <= 0 or price >= vwap * 0.997),
         "change": _to_float(p[31]),
         "change_pct": _to_float(p[32]),
         "high": _to_float(p[33]),
@@ -291,6 +311,8 @@ def get_indices_and_turnover() -> Dict[str, Any]:
             "bj899050",  # 北证50
             "sh510300",  # 沪深300ETF (国家队风向标)
             "sh512100",  # 中证1000ETF (小盘护盘风向标)
+            "hkHSI",     # 恒生指数 (港股联动领先风向标)
+            "hkHSTECH",  # 恒生科技指数 (外资/科技风险偏好领先风向标)
         ]
         with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
             f_quotes = ex.submit(fetch_tencent_quotes, idx_syms)
@@ -304,12 +326,15 @@ def get_indices_and_turnover() -> Dict[str, Any]:
 
         ordered = []
         etf_watch = []
+        hk_watch = []
         for s in idx_syms:
             q = quotes.get(s)
             if not q:
                 continue
             if s in ("sh510300", "sh512100"):
                 etf_watch.append(q)
+            elif s in ("hkHSI", "hkHSTECH"):
+                hk_watch.append(q)
             else:
                 ordered.append(q)
 
@@ -350,6 +375,9 @@ def get_indices_and_turnover() -> Dict[str, Any]:
         return {
             "indices": ordered,
             "etf_watch": etf_watch,
+            "hk_watch": hk_watch,
+            "hk_hsi_chg": quotes.get("hkHSI", {}).get("change_pct", 0.0),
+            "hk_tech_chg": quotes.get("hkHSTECH", {}).get("change_pct", 0.0),
             "total_amount_yi": total_amount_yi,
             "projected_amount_yi": projected_amount_yi,
             "market_vol_ratio": market_vol_ratio,
@@ -914,8 +942,42 @@ def fetch_stock_announcements_and_news(symbol: str, lookback_days: int = 25) -> 
     return _get_cached(f"events:{sym}", ttl=300.0, fn=_load)
 
 
+def fetch_5min_intraday_profile(symbol: str) -> Dict[str, Any]:
+    """
+    Fetch latest 5-minute intraday bars via Tencent mkline to check afternoon accumulation slope
+    and detect morning-spike -> afternoon-below-VWAP distribution traps before 14:10~14:35 buy!
+    """
+    sym = normalize_symbol(symbol)
+
+    def _load():
+        try:
+            url = f"https://ifzq.gtimg.cn/appstock/app/kline/mkline?param={sym},m5,,24"
+            r = requests.get(url, headers=HEADERS, timeout=4.0).json()
+            bars = ((r.get("data") or {}).get(sym) or {}).get("m5") or []
+            if len(bars) < 6:
+                return {"ok": False, "pm_slope_pct": 0.0, "intraday_trap": False}
+            closes = [_to_float(b[2]) for b in bars if len(b) >= 5 and _to_float(b[2]) > 0]
+            highs = [_to_float(b[3]) for b in bars if len(b) >= 5 and _to_float(b[3]) > 0]
+            if len(closes) < 6:
+                return {"ok": False, "pm_slope_pct": 0.0, "intraday_trap": False}
+            pm_slope = round((closes[-1] / closes[-6] - 1.0) * 100.0, 2)  # last 30 min trajectory
+            day_peak_drop = round((closes[-1] / max(highs) - 1.0) * 100.0, 2) if highs else 0.0
+            # Distribution trap: dropped >= 3.2% from intraday spike AND afternoon still sliding
+            trap = (day_peak_drop <= -3.2) and (pm_slope <= -0.6)
+            return {
+                "ok": True,
+                "pm_slope_pct": pm_slope,
+                "day_peak_drop_pct": day_peak_drop,
+                "intraday_trap": trap,
+            }
+        except Exception:
+            return {"ok": False, "pm_slope_pct": 0.0, "intraday_trap": False}
+
+    return _get_cached(f"m5:{sym}", ttl=45.0, fn=_load)
+
+
 def get_stock_bundle(query: str) -> Dict[str, Any]:
-    """Resolve code or name, then concurrently fetch live quote, K-line, moneyflow, and official announcements."""
+    """Resolve code or name, then concurrently fetch live quote, K-line, moneyflow, announcements & 5-min profile."""
     q = query.strip()
     sym = ""
     if re.match(r"^(sh|sz|bj)?\d{6}$", q.lower()):
@@ -927,15 +989,17 @@ def get_stock_bundle(query: str) -> Dict[str, Any]:
         else:
             sym = normalize_symbol(q)
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
         f_qt = ex.submit(fetch_tencent_quotes, [sym])
         f_kl = ex.submit(fetch_kline, sym, 120)
         f_mf = ex.submit(fetch_stock_moneyflow_single, sym)
         f_ev = ex.submit(fetch_stock_announcements_and_news, sym)
+        f_m5 = ex.submit(fetch_5min_intraday_profile, sym)
         qt_map = f_qt.result()
         kline = f_kl.result()
         moneyflow = f_mf.result()
         events = f_ev.result()
+        intraday_m5 = f_m5.result()
 
     quote_data = qt_map.get(sym)
     if not quote_data:
@@ -947,4 +1011,5 @@ def get_stock_bundle(query: str) -> Dict[str, Any]:
         "kline": kline,
         "moneyflow": moneyflow,
         "events": events,
+        "intraday_m5": intraday_m5,
     }
