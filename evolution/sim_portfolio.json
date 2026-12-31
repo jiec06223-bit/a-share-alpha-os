@@ -2,11 +2,40 @@
   "initial_cash": 100000.0,
   "cash": 100000.0,
   "start_date": "2026-12-25",
-  "updated_at": "2026-12-30 16:21:01",
+  "updated_at": "2026-12-31 15:12:41",
   "hs300_base_price": 3902.84,
   "positions": [],
   "trades": [],
   "shadow_watch": [
+    {
+      "date": "2026-12-31",
+      "time": "15:12:41",
+      "reason": "大盘门控未放行 (🔴 红灯 · 强制空仓 · 情绪 86.0° ⑤ 加速高潮 · 上涨占比 85.2%)",
+      "hs300_price": 3985.8,
+      "candidates": [
+        {
+          "symbol": "sh601168",
+          "code": "601168",
+          "name": "西部矿业",
+          "price": 28.18
+        },
+        {
+          "symbol": "sh603993",
+          "code": "603993",
+          "name": "洛阳钼业",
+          "price": 13.38
+        },
+        {
+          "symbol": "sh601899",
+          "code": "601899",
+          "name": "紫金矿业",
+          "price": 27.05
+        }
+      ],
+      "evaluated": false,
+      "verdict": null,
+      "detail": null
+    },
     {
       "date": "2026-12-30",
       "time": "15:43:19",
@@ -122,8 +151,10 @@
     "total_fees": 0,
     "max_drawdown_pct": 0.0,
     "peak_equity": 100000.0,
-    "cash_days": 2,
+    "cash_days": 3,
     "avoided_drop_hits": 0,
-    "missed_rally_hits": 1
+    "missed_rally_hits": 1,
+    "avoided_loss_yuan": 0,
+    "missed_gain_yuan": 0.0
   }
 }

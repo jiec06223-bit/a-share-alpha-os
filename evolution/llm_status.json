@@ -1,33 +1,10 @@
 {
-  "updated_at": "2026-12-30 16:22:29 CST",
-  "phase": "review_1520",
+  "updated_at": "2026-12-31 15:12:41 CST",
+  "phase": "afternoon_1435",
   "chain_label": "Gemini(免费优先) → DeepSeek → 量化遗传兜底",
   "last_used": "DeepSeek (deepseek-flash) [Gemini额度耗尽/异常→已自动切换]",
-  "fallback_triggered": true,
-  "last_attempts": [
-    {
-      "provider": "Gemini",
-      "model": "gemini-3.5-flash-lite",
-      "status": "FAILED",
-      "error_code": "HTTP_ERROR",
-      "detail": "Gemini 请求异常 (HTTP 503): {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\"",
-      "time": "2026-12-30 16:21:14 CST"
-    },
-    {
-      "provider": "Gemini",
-      "model": "gemini-flash-latest",
-      "status": "FAILED",
-      "error_code": "HTTP_ERROR",
-      "detail": "Gemini 请求异常 (HTTP 503): {\n  \"error\": {\n    \"code\": 503,\n    \"message\": \"This model is currently experiencing high demand. Spikes in demand are usually temporary. Please try again later.\",\n    \"status\"",
-      "time": "2026-12-30 16:21:24 CST"
-    },
-    {
-      "provider": "DeepSeek",
-      "model": "deepseek-flash",
-      "status": "OK",
-      "time": "2026-12-30 16:22:29 CST"
-    }
-  ],
+  "fallback_triggered": false,
+  "last_attempts": [],
   "deepseek_balance": {
     "ok": true,
     "is_available": true,
@@ -40,5 +17,19 @@
     "checked_at": "2026-12-30 16:21:11 CST"
   },
   "billing_alerts": [],
+  "tushare_status": {
+    "configured": true,
+    "unlocked_apis": [],
+    "locked_apis": [
+      "fina_indicator",
+      "forecast",
+      "top_inst"
+    ],
+    "daily_basic_rows": 0,
+    "upcoming_unlock_stocks": 0,
+    "lhb_stocks": 0,
+    "sample_quality_ok": false,
+    "summary": "Tushare Pro Token 已配置但当前积分权限受限（已自动回退免费通道）"
+  },
   "wechat_channels": []
 }
