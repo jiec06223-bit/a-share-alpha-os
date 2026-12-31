@@ -128,6 +128,22 @@ def _enrich_positions(portfolio: Dict[str, Any], strat: Dict[str, Any], today_st
             if hold_days >= max_hold:
                 signals.append(f"⏰ 达到最大持股周期 ({hold_days}/{max_hold}天)")
 
+        cond_orders = sb.build_conditional_orders(
+            symbol=pos["symbol"],
+            code=pos["code"],
+            name=pos["name"],
+            entry_or_cost=avg_cost,
+            current_price=cur_p,
+            stop_loss=stop_p,
+            target_price=tgt_p,
+            peak_price=peak,
+            breakeven_trig_pct=float(strat.get("breakeven_trigger_pct", 4.0) or 4.0),
+            trailing_trig_pct=float(strat.get("trailing_trigger_pct", 6.5) or 6.5),
+            trailing_dd_pct=float(strat.get("trailing_dd_pct", 3.0) or 3.0),
+            shares=shares,
+            sellable_shares=sellable,
+        )
+
         out.append({
             **pos,
             "current_price": cur_p,
@@ -142,6 +158,7 @@ def _enrich_positions(portfolio: Dict[str, Any], strat: Dict[str, Any], today_st
             "trailing_active": trail_active,
             "trailing_line": trail_line,
             "limit_down_locked": limit_down_locked,
+            "conditional_orders": cond_orders,
             "live_quote": q,
             "signals": signals or ["正常持有"],
         })
@@ -167,9 +184,10 @@ def _score_live_candidates(strat: Dict[str, Any], portfolio: Dict[str, Any], mac
     cands: List[str] = []
 
     def _add(sym: str, name: str = ""):
-        if not sym or sym in seen or sym in held_syms or "ST" in name.upper():
+        if not sym or sym in seen or sym in held_syms:
             return
-        if sym.startswith(("sh6", "sz0", "sz3", "sh68")):
+        # STRICT MAIN-BOARD ONLY (sh60xxxx / sz00xxxx) — blocks 300 ChiNext, 688 STAR, BSE, ST!
+        if md.is_tradable_main_board(sym, name):
             seen.add(sym)
             cands.append(sym)
 
@@ -184,21 +202,22 @@ def _score_live_candidates(strat: Dict[str, Any], portfolio: Dict[str, Any], mac
     # When strategy uses low_vol_steady / regime_dual_alpha, ALSO inject liquid institutional low-vol core pool
     # so live screening aligns 1:1 with the empirically validated +13.5% / 60% WR / PF 2.22 alpha!
     entry_mode = str(strat.get("entry_mode", ""))
-    if entry_mode in ("low_vol_steady", "regime_dual_alpha") or float(strat.get("max_atr_pct", 99.0) or 99.0) <= 3.2:
+    if entry_mode in ("low_vol_steady", "regime_dual_alpha", "dual_pod_doubler") or float(strat.get("max_atr_pct", 99.0) or 99.0) <= 4.5:
         low_vol_core = [
             ("sh600900", "长江电力"), ("sh601985", "中国核电"), ("sz003816", "中国广核"),
-            ("sh600406", "国电南瑞"), ("sh601088", "中国神华"), ("sh601225", "陕西煤业"),
-            ("sh600938", "中国海油"), ("sh601857", "中国石油"), ("sh600036", "招商银行"),
-            ("sh601166", "兴业银行"), ("sh601318", "中国平安"), ("sh600941", "中国移动"),
-            ("sh600050", "中国联通"), ("sz000538", "云南白药"), ("sh600887", "伊利股份"),
-            ("sz000333", "美的集团"), ("sz000651", "格力电器"), ("sh600690", "海尔智家"),
-            ("sh601766", "中国中车"), ("sh601919", "中远海控"), ("sh600547", "山东黄金"),
-            ("sh601899", "紫金矿业"),
+            ("sh600406", "国电南瑞"), ("sz002028", "思源电气"), ("sh601088", "中国神华"),
+            ("sh601225", "陕西煤业"), ("sh600938", "中国海油"), ("sh601857", "中国石油"),
+            ("sh600036", "招商银行"), ("sh601166", "兴业银行"), ("sh601318", "中国平安"),
+            ("sh600941", "中国移动"), ("sh600050", "中国联通"), ("sz000538", "云南白药"),
+            ("sh600887", "伊利股份"), ("sz000333", "美的集团"), ("sz000651", "格力电器"),
+            ("sh600690", "海尔智家"), ("sh601766", "中国中车"), ("sh601919", "中远海控"),
+            ("sh600547", "山东黄金"), ("sh601899", "紫金矿业"), ("sz002463", "沪电股份"),
+            ("sz002371", "北方华创"), ("sh601138", "工业富联"), ("sz002594", "比亚迪"),
         ]
         for l_sym, l_name in low_vol_core:
             _add(l_sym, l_name)
 
-    cands = cands[:28]
+    cands = cands[:30]
 
     # Compute HS300 20-day return for live relative strength (RS vs HS300)
     hs_20d_pct = 0.0
@@ -238,11 +257,22 @@ def _score_live_candidates(strat: Dict[str, Any], portfolio: Dict[str, Any], mac
             one_lot = p_cur * 100.0 + 5.0
             affordable_lots = int(single_budget // (p_cur * 100.0 + 1.0)) if single_budget >= one_lot else 0
             rs_vs_hs300 = round(float(t["pct_20d"]) - hs_20d_pct, 2)
+            import backtest_evolve as be
+            m5_prof = b.get("intraday_m5") or {}
+            ind_tag = be.INDUSTRY_MAP.get(sc["symbol"], "")
+            if not ind_tag and sc["matched_sectors"]:
+                ind_tag = sc["matched_sectors"][0].split("(")[0]
             return {
                 "symbol": sc["symbol"],
                 "code": sc["code"],
                 "name": sc["name"],
+                "industry": ind_tag or "其他主板",
                 "price": p_cur,
+                "vwap": q.get("vwap", 0.0),
+                "vwap_gap_pct": q.get("vwap_gap_pct", 0.0),
+                "above_vwap": bool(q.get("above_vwap", True)),
+                "pm_slope_pct": m5_prof.get("pm_slope_pct", 0.0),
+                "intraday_trap": bool(m5_prof.get("intraday_trap", False)),
                 "change_pct": q["change_pct"],
                 "amount_yi": q["amount_yi"],
                 "turnover_rate": q["turnover_rate"],
