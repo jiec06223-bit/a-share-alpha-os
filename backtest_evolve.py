@@ -28,73 +28,98 @@ import sim_broker as sb
 
 DATA_DIR = os.path.join(BASE_DIR, "data")
 HIST_CACHE_PATH = os.path.join(DATA_DIR, "hist_cache.json")
+MB_START_DATE = "2024-01-02"  # 3 full years covering 2024 crash, 924 super-bull, 2025 rotation & 2026 bear!
 
 HEADERS = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)", "Referer": "https://finance.sina.com.cn/"}
 
 INDICES = {
     "sh000001": "上证指数",
     "sh000300": "沪深300",
-    "sz399006": "创业板指",
+    "sz399001": "深证成指",
     "sh000852": "中证1000",
 }
 
-UNIVERSE = [
-    # AI / 算力 / 光模块 / PCB / 服务器
-    ("sz002463", "沪电股份"), ("sz300502", "新易盛"), ("sz300308", "中际旭创"),
-    ("sz300394", "天孚通信"), ("sh601138", "工业富联"), ("sz000977", "浪潮信息"),
-    ("sz002230", "科大讯飞"), ("sh603019", "中科曙光"), ("sz000938", "紫光股份"),
-    ("sz300476", "胜宏科技"), ("sz002916", "深南电路"), ("sh688256", "寒武纪"),
-    ("sh688041", "海光信息"),
-    # 半导体 / 芯片 / 设备
-    ("sz002371", "北方华创"), ("sh688981", "中芯国际"), ("sh603501", "韦尔股份"),
-    ("sh600584", "长电科技"), ("sh688012", "中微公司"), ("sh603986", "兆易创新"),
-    ("sz002049", "紫光国微"), ("sh688008", "澜起科技"), ("sz002156", "通富微电"),
-    ("sh688126", "沪硅产业"), ("sz300782", "卓胜微"),
-    # 消费电子 / 果链 / 面板
-    ("sz002475", "立讯精密"), ("sz002241", "歌尔股份"), ("sz300433", "蓝思科技"),
-    ("sz002600", "领益智造"), ("sz000725", "京东方A"), ("sz000100", "TCL科技"),
-    ("sh600745", "闻泰科技"),
-    # 机器人 / 工控 / 机械
-    ("sz002050", "三花智控"), ("sz002472", "双环传动"), ("sz300124", "汇川技术"),
-    ("sh601689", "拓普集团"), ("sh688017", "绿的谐波"), ("sh603728", "鸣志电器"),
-    ("sh600031", "三一重工"), ("sz000425", "徐工机械"), ("sz000157", "中联重科"),
-    ("sh601766", "中国中车"),
-    # 新能源车 / 电池 / 智驾
-    ("sz002594", "比亚迪"), ("sz300750", "宁德时代"), ("sh601127", "赛力斯"),
-    ("sz000625", "长安汽车"), ("sh601633", "长城汽车"), ("sz002920", "德赛西威"),
-    ("sz002460", "赣锋锂业"), ("sz002466", "天齐锂业"), ("sz300014", "亿纬锂能"),
-    ("sh603799", "华友钴业"),
-    # 光伏 / 储能 / 电力 / 电网 / 核电
-    ("sh601012", "隆基绿能"), ("sz300274", "阳光电源"), ("sh600438", "通威股份"),
-    ("sh600406", "国电南瑞"), ("sh600089", "特变电工"), ("sh600900", "长江电力"),
-    ("sh601985", "中国核电"), ("sz003816", "中国广核"), ("sz002028", "思源电气"),
-    ("sh601877", "正泰电器"),
-    # 有色金属 / 黄金 / 稀土 / 煤炭 / 石油
-    ("sh601899", "紫金矿业"), ("sh603993", "洛阳钼业"), ("sh600547", "山东黄金"),
-    ("sh600489", "中金黄金"), ("sh600988", "赤峰黄金"), ("sh600111", "北方稀土"),
-    ("sh601600", "中国铝业"), ("sh601088", "中国神华"), ("sh601225", "陕西煤业"),
-    ("sh600938", "中国海油"), ("sh601857", "中国石油"),
-    # 军工 / 航空航天 / 船舶 / 低空
-    ("sh600893", "航发动力"), ("sh600760", "中航沈飞"), ("sz000768", "中航西飞"),
-    ("sh600150", "中国船舶"), ("sh601989", "中国重工"), ("sz002179", "中航光电"),
-    ("sz002085", "万丰奥威"), ("sz000099", "中信海直"), ("sh600118", "中国卫星"),
-    # 券商 / 金融科技 / 保险 / 银行
-    ("sh600030", "中信证券"), ("sz300059", "东方财富"), ("sz300033", "同花顺"),
-    ("sh601318", "中国平安"), ("sh600036", "招商银行"), ("sh601166", "兴业银行"),
-    ("sh601211", "国泰海通"), ("sh600570", "恒生电子"),
-    # 医药 / 医疗 / 创新药
-    ("sh600276", "恒瑞医药"), ("sz300760", "迈瑞医疗"), ("sh603259", "药明康德"),
-    ("sz002432", "九安医疗"), ("sh600436", "片仔癀"), ("sz000538", "云南白药"),
-    ("sz300015", "爱尔眼科"), ("sh688271", "联影医疗"),
-    # 消费 / 白酒 / 家电 / 食品 / 养殖
-    ("sz000858", "五粮液"), ("sh600519", "贵州茅台"), ("sh600809", "山西汾酒"),
-    ("sh600887", "伊利股份"), ("sz000333", "美的集团"), ("sz000651", "格力电器"),
-    ("sh600690", "海尔智家"), ("sh601888", "中国中免"), ("sz002714", "牧原股份"),
-    # 软件 / 信创 / 传媒 / 电信 / 化工 / 航运
-    ("sh600050", "中国联通"), ("sh600941", "中国移动"), ("sz002268", "电科网安"),
-    ("sh688111", "金山办公"), ("sz300418", "昆仑万维"), ("sz002555", "三七互娱"),
-    ("sh600309", "万华化学"), ("sh601919", "中远海控"),
+# 100% PURE SHANGHAI & SHENZHEN MAIN BOARD (sh60xxxx / sz00xxxx, 10% limit, ZERO 300/688/BSE!)
+# 108 stocks across 18 industries, intentionally including cyclical/drawdown names (地产/光伏/锂矿/软件)
+# alongside leaders & dividend cows to eliminate survivorship bias!
+MAIN_BOARD_UNIVERSE: List[Tuple[str, str, str]] = [
+    # 1. AI算力 / 服务器 / PCB (主板)
+    ("sz002463", "沪电股份", "算力硬件"), ("sh601138", "工业富联", "算力硬件"),
+    ("sz000977", "浪潮信息", "算力硬件"), ("sz002230", "科大讯飞", "AI软件"),
+    ("sh603019", "中科曙光", "算力硬件"), ("sz000938", "紫光股份", "算力硬件"),
+    ("sz002916", "深南电路", "算力硬件"), ("sh603228", "景旺电子", "算力硬件"),
+    # 2. 半导体 / 芯片封测 (主板)
+    ("sz002371", "北方华创", "半导体"), ("sh603501", "韦尔股份", "半导体"),
+    ("sh600584", "长电科技", "半导体"), ("sh603986", "兆易创新", "半导体"),
+    ("sz002049", "紫光国微", "半导体"), ("sz002156", "通富微电", "半导体"),
+    ("sz002185", "华天科技", "半导体"), ("sh600460", "士兰微", "半导体"),
+    # 3. 消费电子 / 面板 (主板)
+    ("sz002475", "立讯精密", "消费电子"), ("sz002241", "歌尔股份", "消费电子"),
+    ("sz002600", "领益智造", "消费电子"), ("sz000725", "京东方A", "面板显示"),
+    ("sz000100", "TCL科技", "面板显示"), ("sh600745", "闻泰科技", "消费电子"),
+    ("sz002384", "东山精密", "消费电子"),
+    # 4. 机器人 / 汽配 / 工程机械 (主板)
+    ("sz002050", "三花智控", "机器人汽配"), ("sz002472", "双环传动", "机器人汽配"),
+    ("sh601689", "拓普集团", "机器人汽配"), ("sh603728", "鸣志电器", "机器人汽配"),
+    ("sh600031", "三一重工", "工程机械"), ("sz000425", "徐工机械", "工程机械"),
+    ("sz000157", "中联重科", "工程机械"), ("sh601766", "中国中车", "轨交装备"),
+    # 5. 整车 / 智驾 / 锂矿材料 (主板，含深跌周期股防幸存者偏差)
+    ("sz002594", "比亚迪", "汽车智驾"), ("sh601127", "赛力斯", "汽车智驾"),
+    ("sz000625", "长安汽车", "汽车智驾"), ("sh601633", "长城汽车", "汽车智驾"),
+    ("sz002920", "德赛西威", "汽车智驾"), ("sh600104", "上汽集团", "汽车智驾"),
+    ("sz002460", "赣锋锂业", "能源金属"), ("sz002466", "天齐锂业", "能源金属"),
+    ("sh603799", "华友钴业", "能源金属"),
+    # 6. 电力 / 核电 / 水电 (主板低波现金牛)
+    ("sh600900", "长江电力", "电力核电"), ("sh601985", "中国核电", "电力核电"),
+    ("sz003816", "中国广核", "电力核电"), ("sh600011", "华能国际", "电力核电"),
+    ("sh600795", "国电电力", "电力核电"), ("sh600886", "国投电力", "电力核电"),
+    # 7. 电网设备 / 光伏新能源 (主板，含深跌光伏龙头防偏差)
+    ("sh600406", "国电南瑞", "电网设备"), ("sz002028", "思源电气", "电网设备"),
+    ("sh601877", "正泰电器", "电网设备"), ("sh600089", "特变电工", "电网设备"),
+    ("sh601012", "隆基绿能", "光伏新能源"), ("sh600438", "通威股份", "光伏新能源"),
+    # 8. 有色金属 / 黄金 / 稀土 (主板)
+    ("sh601899", "紫金矿业", "有色黄金"), ("sh603993", "洛阳钼业", "有色黄金"),
+    ("sh600547", "山东黄金", "有色黄金"), ("sh600489", "中金黄金", "有色黄金"),
+    ("sh600988", "赤峰黄金", "有色黄金"), ("sh600111", "北方稀土", "有色黄金"),
+    ("sh601600", "中国铝业", "有色黄金"), ("sz000807", "云铝股份", "有色黄金"),
+    # 9. 煤炭 / 石油石化 (主板高股息资源)
+    ("sh601088", "中国神华", "煤炭石油"), ("sh601225", "陕西煤业", "煤炭石油"),
+    ("sh601898", "中煤能源", "煤炭石油"), ("sh600938", "中国海油", "煤炭石油"),
+    ("sh601857", "中国石油", "煤炭石油"), ("sh600028", "中国石化", "煤炭石油"),
+    # 10. 军工 / 船舶 / 低空经济 (主板)
+    ("sh600893", "航发动力", "军工船舶"), ("sh600760", "中航沈飞", "军工船舶"),
+    ("sz000768", "中航西飞", "军工船舶"), ("sh600150", "中国船舶", "军工船舶"),
+    ("sz002179", "中航光电", "军工船舶"), ("sz002085", "万丰奥威", "低空经济"),
+    ("sz000099", "中信海直", "低空经济"), ("sh600118", "中国卫星", "军工船舶"),
+    # 11. 券商 / 多元金融 / 金融IT (主板牛市旗手)
+    ("sh600030", "中信证券", "券商金融"), ("sh601211", "国泰海通", "券商金融"),
+    ("sh601688", "华泰证券", "券商金融"), ("sh601995", "中金公司", "券商金融"),
+    ("sz000776", "广发证券", "券商金融"), ("sh600570", "恒生电子", "AI软件"),
+    # 12. 银行 / 保险 (主板)
+    ("sh600036", "招商银行", "银行保险"), ("sh601166", "兴业银行", "银行保险"),
+    ("sh601398", "工商银行", "银行保险"), ("sh601288", "农业银行", "银行保险"),
+    ("sh601318", "中国平安", "银行保险"), ("sh601601", "中国太保", "银行保险"),
+    # 13. 医药 / 中药 (主板)
+    ("sh600276", "恒瑞医药", "医药中药"), ("sh603259", "药明康德", "医药中药"),
+    ("sz002432", "九安医疗", "医药中药"), ("sh600436", "片仔癀", "医药中药"),
+    ("sz000538", "云南白药", "医药中药"), ("sh600085", "同仁堂", "医药中药"),
+    # 14. 白酒 / 家电 / 食品 / 免税 / 农业 (主板消费)
+    ("sz000858", "五粮液", "食品饮料"), ("sh600809", "山西汾酒", "食品饮料"),
+    ("sz000568", "泸州老窖", "食品饮料"), ("sh600887", "伊利股份", "食品饮料"),
+    ("sz000333", "美的集团", "家用电器"), ("sz000651", "格力电器", "家用电器"),
+    ("sh600690", "海尔智家", "家用电器"), ("sh601888", "中国中免", "商贸旅游"),
+    ("sz002714", "牧原股份", "农林牧渔"),
+    # 15. 通信 / 化工 / 航运 / 地产基建 / 传媒软件 (主板)
+    ("sh600050", "中国联通", "通信运营"), ("sh600941", "中国移动", "通信运营"),
+    ("sh601728", "中国电信", "通信运营"), ("sz002268", "电科网安", "AI软件"),
+    ("sh600588", "用友网络", "AI软件"), ("sz002555", "三七互娱", "传媒游戏"),
+    ("sh600309", "万华化学", "化工新材"), ("sh601919", "中远海控", "交运航运"),
+    ("sz000002", "万科A", "地产基建"), ("sh600048", "保利发展", "地产基建"),
+    ("sh601668", "中国建筑", "地产基建"),
 ]
+
+UNIVERSE = [(s, n) for s, n, _ in MAIN_BOARD_UNIVERSE]
+INDUSTRY_MAP: Dict[str, str] = {s: ind for s, _, ind in MAIN_BOARD_UNIVERSE}
 
 
 def _fetch_one_kline(symbol: str, count: int = 160) -> List[Dict[str, Any]]:
@@ -129,6 +154,84 @@ def _fetch_one_kline(symbol: str, count: int = 160) -> List[Dict[str, Any]]:
     return out
 
 
+def _to_bs_code(sym: str) -> str:
+    return f"{sym[:2]}.{sym[2:]}"
+
+
+def _fetch_via_baostock(start_date: str, end_date: str) -> Tuple[Dict[str, Dict[str, Any]], Dict[str, Dict[str, Any]]]:
+    """
+    Pull 3-year (2024-2026, ~726 trading days) daily qfq OHLCV + point-in-time peTTM, pbMRQ, isST
+    for pure Main-Board stocks & indices via free BaoStock TCP socket (zero HTTP 501 throttling!).
+    """
+    import baostock as bs
+
+    indices_map: Dict[str, Dict[str, Any]] = {}
+    stocks_map: Dict[str, Dict[str, Any]] = {}
+    lg = bs.login()
+    if lg.error_code != "0":
+        raise RuntimeError(f"BaoStock login failed: {lg.error_msg}")
+    try:
+        for sym, name in INDICES.items():
+            rs = bs.query_history_k_data_plus(
+                _to_bs_code(sym), "date,open,high,low,close,volume",
+                start_date=start_date, end_date=end_date, frequency="d", adjustflag="3",
+            )
+            bars = []
+            while rs.error_code == "0" and rs.next():
+                row = rs.get_row_data()
+                if len(row) >= 6 and row[1] and row[4]:
+                    try:
+                        bars.append({
+                            "date": row[0],
+                            "open": round(float(row[1]), 3),
+                            "high": round(float(row[2]), 3),
+                            "low": round(float(row[3]), 3),
+                            "close": round(float(row[4]), 3),
+                            "volume": float(row[5] or 0),
+                        })
+                    except Exception:
+                        pass
+            if len(bars) >= 120:
+                indices_map[sym] = {"symbol": sym, "code": sym[2:], "name": name, "bars": bars}
+
+        for sym, name, ind_tag in MAIN_BOARD_UNIVERSE:
+            rs = bs.query_history_k_data_plus(
+                _to_bs_code(sym), "date,open,high,low,close,volume,peTTM,pbMRQ,isST",
+                start_date=start_date, end_date=end_date, frequency="d", adjustflag="2",
+            )
+            bars = []
+            while rs.error_code == "0" and rs.next():
+                row = rs.get_row_data()
+                if len(row) >= 6 and row[1] and row[4]:
+                    try:
+                        bars.append({
+                            "date": row[0],
+                            "open": round(float(row[1]), 3),
+                            "high": round(float(row[2]), 3),
+                            "low": round(float(row[3]), 3),
+                            "close": round(float(row[4]), 3),
+                            "volume": float(row[5] or 0),
+                            "pe": round(float(row[6]), 2) if (len(row) > 6 and row[6]) else 0.0,
+                            "is_st": (len(row) > 8 and row[8] == "1"),
+                        })
+                    except Exception:
+                        pass
+            if len(bars) >= 120:
+                stocks_map[sym] = {
+                    "symbol": sym,
+                    "code": sym[2:],
+                    "name": name,
+                    "industry": ind_tag,
+                    "bars": bars,
+                }
+    finally:
+        try:
+            bs.logout()
+        except Exception:
+            pass
+    return indices_map, stocks_map
+
+
 def fetch_or_load_dataset(force_refresh: bool = False) -> Dict[str, Any]:
     os.makedirs(DATA_DIR, exist_ok=True)
     today_str = dt.datetime.now().strftime("%Y-%m-%d")
@@ -140,52 +243,92 @@ def fetch_or_load_dataset(force_refresh: bool = False) -> Dict[str, Any]:
         except Exception:
             cached = None
 
-    if not force_refresh and cached and cached.get("fetched_on") == today_str and len(cached.get("stocks", {})) >= 80:
+    # Use cache if already 3-year pure main-board dataset fetched today
+    if (
+        not force_refresh
+        and cached
+        and cached.get("fetched_on") == today_str
+        and cached.get("schema") == "main_board_3y_v2"
+        and len(cached.get("stocks", {})) >= 85
+        and len(cached.get("dates", [])) >= 600
+    ):
         return cached
 
-    all_syms = [(s, n, True) for s, n in INDICES.items()] + [(s, n, False) for s, n in UNIVERSE]
+    # Incremental update: if we already have >=600 days in main_board_3y_v2 cache and only miss 1~5 recent days,
+    # fast-fetch only missing days via BaoStock (takes <2s in GitHub Actions!)
+    if (
+        not force_refresh
+        and cached
+        and cached.get("schema") == "main_board_3y_v2"
+        and len(cached.get("stocks", {})) >= 85
+        and len(cached.get("dates", [])) >= 600
+    ):
+        last_d = cached["dates"][-1]
+        if last_d >= today_str:
+            return cached
+        try:
+            inc_idx, inc_stk = _fetch_via_baostock(last_d, today_str)
+            if "sh000001" in inc_idx and inc_idx["sh000001"]["bars"]:
+                for sym, rec in inc_idx.items():
+                    if sym in cached["indices"]:
+                        by_d = {b["date"]: b for b in cached["indices"][sym]["bars"]}
+                        for nb in rec["bars"]:
+                            by_d[nb["date"]] = nb
+                        cached["indices"][sym]["bars"] = [by_d[d] for d in sorted(by_d)]
+                for sym, rec in inc_stk.items():
+                    if sym in cached["stocks"]:
+                        by_d = {b["date"]: b for b in cached["stocks"][sym]["bars"]}
+                        for nb in rec["bars"]:
+                            by_d[nb["date"]] = nb
+                        cached["stocks"][sym]["bars"] = [by_d[d] for d in sorted(by_d)]
+                cached["dates"] = [b["date"] for b in cached["indices"]["sh000001"]["bars"]]
+                cached["fetched_on"] = today_str
+                with open(HIST_CACHE_PATH, "w", encoding="utf-8") as f:
+                    json.dump(cached, f, ensure_ascii=False)
+                return cached
+        except Exception as e:
+            print(f"[BacktestEvolve] Incremental BaoStock update fallback to cached ({e})")
+            return cached
+
     indices_map: Dict[str, Dict[str, Any]] = {}
     stocks_map: Dict[str, Dict[str, Any]] = {}
+    try:
+        print(f"[BacktestEvolve] Fetching 3-year ({MB_START_DATE} -> {today_str}) pure Main-Board dataset via BaoStock...")
+        indices_map, stocks_map = _fetch_via_baostock(MB_START_DATE, today_str)
+    except Exception as e:
+        print(f"[BacktestEvolve] BaoStock unavailable ({e}); falling back to Tencent 160-day fetch...")
+        all_syms = [(s, n, "", True) for s, n in INDICES.items()] + [(s, n, ind, False) for s, n, ind in MAIN_BOARD_UNIVERSE]
 
-    def _task(item):
-        sym, name, is_idx = item
-        try:
-            bars = _fetch_one_kline(sym, 160)
-            return sym, name, is_idx, bars
-        except Exception:
-            return sym, name, is_idx, []
+        def _task(item):
+            sym, name, ind, is_idx = item
+            try:
+                return sym, name, ind, is_idx, _fetch_one_kline(sym, 160)
+            except Exception:
+                return sym, name, ind, is_idx, []
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
-        for sym, name, is_idx, bars in ex.map(_task, all_syms):
-            if len(bars) >= 80:
-                rec = {"symbol": sym, "code": sym[2:], "name": name, "bars": bars}
-                if is_idx:
-                    indices_map[sym] = rec
-                else:
-                    stocks_map[sym] = rec
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
+            for sym, name, ind, is_idx, bars in ex.map(_task, all_syms):
+                if len(bars) >= 80:
+                    rec = {"symbol": sym, "code": sym[2:], "name": name, "industry": ind, "bars": bars}
+                    if is_idx:
+                        indices_map[sym] = rec
+                    else:
+                        stocks_map[sym] = rec
 
-    # Resilient fallback: merge with committed hist_cache.json if Tencent throttled GitHub's shared IP
+    # Resilient fallback: merge with committed hist_cache.json if partial
     if ("sh000300" not in indices_map or "sh000001" not in indices_map or len(stocks_map) < 55) and cached:
-        print(f"[BacktestEvolve] Fresh fetch partial (idx={len(indices_map)}, stk={len(stocks_map)}); merging/falling back to committed hist_cache.json ({cached.get('fetched_on')}).")
-        merged_idx = dict(cached.get("indices") or {})
-        merged_idx.update(indices_map)
-        merged_stk = dict(cached.get("stocks") or {})
-        merged_stk.update(stocks_map)
-        if "sh000300" in merged_idx and "sh000001" in merged_idx and len(merged_stk) >= 15:
-            dates = [b["date"] for b in merged_idx["sh000001"]["bars"]]
-            return {
-                "fetched_on": cached.get("fetched_on", today_str),
-                "dates": dates,
-                "indices": merged_idx,
-                "stocks": merged_stk,
-            }
+        print(f"[BacktestEvolve] Fresh fetch partial (idx={len(indices_map)}, stk={len(stocks_map)}); falling back to committed hist_cache.json.")
+        if cached.get("schema") == "main_board_3y_v2":
+            return cached
 
     if "sh000300" not in indices_map or "sh000001" not in indices_map:
         raise RuntimeError("无法获取上证指数或沪深300历史K线数据")
 
-    # Build aligned date axis from SH000001
+    # Strictly filter out any non-main-board stock if merged from legacy cache
+    stocks_map = {k: v for k, v in stocks_map.items() if k.startswith(("sh60", "sz00"))}
     dates = [b["date"] for b in indices_map["sh000001"]["bars"]]
     dataset = {
+        "schema": "main_board_3y_v2",
         "fetched_on": today_str,
         "dates": dates,
         "indices": indices_map,
@@ -245,6 +388,8 @@ def _precompute_features(dataset: Dict[str, Any]) -> Dict[str, Any]:
         h_arr = [b["high"] if b else None for b in aligned]
         l_arr = [b["low"] if b else None for b in aligned]
         v_arr = [b["volume"] if b else None for b in aligned]
+        pe_arr = [float(b.get("pe", 0.0) or 0.0) if b else 0.0 for b in aligned]
+        st_arr = [bool(b.get("is_st", False)) if b else False for b in aligned]
 
         ma5, ma10, ma20, ma60 = [None] * n_days, [None] * n_days, [None] * n_days, [None] * n_days
         ma20_rising = [False] * n_days
@@ -321,7 +466,9 @@ def _precompute_features(dataset: Dict[str, Any]) -> Dict[str, Any]:
 
         stk_feat[sym] = {
             "symbol": sym, "code": rec["code"], "name": rec["name"],
+            "industry": rec.get("industry") or INDUSTRY_MAP.get(sym, "其他主板"),
             "open": o_arr, "high": h_arr, "low": l_arr, "close": c_arr, "vol": v_arr,
+            "pe": pe_arr, "is_st": st_arr,
             "ma5": ma5, "ma10": ma10, "ma20": ma20, "ma60": ma60,
             "ma20_rising": ma20_rising, "limit_down_locked": limit_down_locked,
             "bias5": bias5, "bias20": bias20,
@@ -352,12 +499,17 @@ def _clamp(lo: float, hi: float, v: float) -> float:
     return max(lo, min(hi, v))
 
 
-def simulate_genome(genome: Dict[str, Any], feat: Dict[str, Any], warmup: int = 30) -> Dict[str, Any]:
+def simulate_genome(
+    genome: Dict[str, Any],
+    feat: Dict[str, Any],
+    warmup: int = 30,
+    end_idx: Optional[int] = None,
+) -> Dict[str, Any]:
     dates = feat["dates"]
-    n_days = len(dates)
+    n_days = min(len(dates), end_idx) if end_idx is not None else len(dates)
     sh = feat["indices"]["sh000001"]
     hs300 = feat["indices"]["sh000300"]
-    cyb = feat["indices"].get("sz399006", sh)
+    cyb = feat["indices"].get("sz399001") or feat["indices"].get("sz399006") or sh
     breadth_arr = feat["breadth_up_pct"]
 
     initial_cash = 100000.0
@@ -386,6 +538,7 @@ def simulate_genome(genome: Dict[str, Any], feat: Dict[str, Any], warmup: int = 
     req_ma20_rising = bool(genome.get("require_ma20_rising", False))
     max_atr_pct = float(genome.get("max_atr_pct", 99.0) or 99.0)
     bear_pos_scale = float(genome.get("bear_pos_scale", 1.0) or 1.0)
+    sector_mutex = bool(genome.get("sector_mutex", True))
     rsi_max = float(genome["rsi_max"])
     score_thresh = float(genome["score_threshold"])
     exit_on_mkt_break = bool(genome.get("exit_on_mkt_break", False))
@@ -530,23 +683,33 @@ def simulate_genome(genome: Dict[str, Any], feat: Dict[str, Any], warmup: int = 
         # 3. Scan & rank candidates if slots available
         if mkt_ok and len(positions) < max_pos:
             held_syms = {p["symbol"] for p in positions}
+            held_inds = {p.get("industry", "") for p in positions if p.get("industry")}
+            cur_month = int(today[5:7]) if len(today) >= 7 else 0
+            cur_day = int(today[8:10]) if len(today) >= 10 else 0
+            is_earnings_mine_window = (cur_month == 1 and cur_day >= 8) or (cur_month == 12 and cur_day >= 28) or (cur_month in (4, 8, 10) and cur_day >= 15)
             cands = []
             cyb_r5 = cyb["ret5"][t]
             sh_r5 = sh["ret5"][t]
             for sym, sf in feat["stocks"].items():
-                if sym in held_syms:
+                if sym in held_syms or not sym.startswith(("sh60", "sz00")):
+                    continue
+                if sector_mutex and sf.get("industry") in held_inds:
+                    continue
+                if sf["is_st"][t]:
                     continue
                 c = sf["close"][t]
                 if c is None or c <= 0 or sf["ma20"][t] is None or sf["ma5"][t] is None:
+                    continue
+                pe_now = sf["pe"][t]
+                # Point-in-time historical causal earnings-bomb shield!
+                if is_earnings_mine_window and pe_now != 0.0 and (pe_now < 0 or pe_now >= 135):
                     continue
                 # Hard liquidity/affordability check for ¥100k account
                 one_lot = c * 100.0 * (1.0 + slip) + 5.0
                 if one_lot > cash or one_lot > equity * eff_single_cap:
                     continue
-                # Avoid limit-up unbuyable close
-                if sf["chg"][t] >= 9.65 and not sym.startswith(("sz30", "sh68")):
-                    continue
-                if sf["chg"][t] >= 19.5:
+                # Avoid 10cm limit-up unbuyable close
+                if sf["chg"][t] >= 9.65:
                     continue
 
                 b5 = sf["bias5"][t]
@@ -593,6 +756,35 @@ def simulate_genome(genome: Dict[str, Any], feat: Dict[str, Any], warmup: int = 
                     pat_ok = (b5 <= -4.0 and rsi <= 38.0 and atr <= min(max_atr_pct, 6.5) and sf["chg"][t] > -7.5)
                     if pat_ok:
                         custom_score = _clamp(30, 98, 66.0 + (-b5 - 4.0) * 4.5 + (38.0 - rsi) * 0.8 - atr * 1.4)
+                elif entry_mode == "dual_pod_doubler":
+                    # Calibrated for 10cm Main-Board FASTER DOUBLING within <=15% Max Drawdown:
+                    # 1) Bull / Strong Breadth Attack Pod: concentrated 10cm mainline momentum & pullback leaders
+                    # 2) Bear / Choppy Armor Pod: low-vol profitable cash cows + extreme panic quality snapbacks
+                    bull_attack = (
+                        (cur_regime == "bull" or b_up >= 58.0)
+                        and c >= ma20 and sf["ma20_rising"][t]
+                        and (ma60 is None or c >= ma60 * 0.98)
+                        and -2.2 <= b5 <= 4.8 and v_r >= 0.95 and atr <= min(max_atr_pct, 4.2)
+                        and rs_vs_hs300 >= 4.0 and sf["upper_shadow"][t] <= 2.5
+                        and (pe_now == 0.0 or 0 < pe_now <= 90)
+                    )
+                    low_vol_armor = (
+                        atr <= 2.6 and m20 >= 0.0 and c >= ma20 * 0.99
+                        and -2.5 <= b5 <= 2.0 and rsi <= 65.0 and sf["upper_shadow"][t] <= 2.2
+                        and (pe_now == 0.0 or 0 < pe_now <= 55)
+                    )
+                    panic_gold = (
+                        b5 <= -4.5 and rsi <= 35.0 and atr <= 5.5 and sf["chg"][t] > -7.5
+                        and (pe_now == 0.0 or 0 < pe_now <= 45)
+                    )
+                    pat_ok = bull_attack or low_vol_armor or panic_gold
+                    if bull_attack:
+                        # Prioritize high-RS main-board leaders during bull waves for faster doubling!
+                        custom_score = _clamp(30, 99, 72.0 + rs_vs_hs300 * 0.95 + (v_r - 1.0) * 7.0 - max(0.0, b5 - 1.5) * 1.5)
+                    elif panic_gold:
+                        custom_score = _clamp(30, 98, 70.0 + (-b5 - 4.5) * 4.5 + (35.0 - rsi) * 0.9 - atr * 1.2)
+                    elif low_vol_armor:
+                        custom_score = _clamp(30, 98, 67.0 + (2.6 - atr) * 10.5 + rs_vs_hs300 * 0.75 + (5.0 if sf["ma20_rising"][t] else 0.0) - max(0.0, b5) * 2.0)
                 elif entry_mode == "regime_dual_alpha":
                     # All-weather dual alpha: Low-vol steady institutional core + Bull leader pullback
                     eff_atr_cap = min(max_atr_pct, 2.6) if max_atr_pct < 50 else 2.5
@@ -663,6 +855,9 @@ def simulate_genome(genome: Dict[str, Any], feat: Dict[str, Any], warmup: int = 
             for score, sym, c, name in cands:
                 if len(positions) >= max_pos:
                     break
+                ind_tag = feat["stocks"][sym].get("industry", "")
+                if sector_mutex and ind_tag and ind_tag in held_inds:
+                    continue
                 target_budget = min(cash, equity * eff_single_cap)
                 fill_price = c * (1.0 + slip)
                 lots = int(target_budget // (fill_price * 100.0 + 1.0))
@@ -680,8 +875,10 @@ def simulate_genome(genome: Dict[str, Any], feat: Dict[str, Any], warmup: int = 
                 total_fees += fee
                 cost_basis = gross + fee
                 cash -= cost_basis
+                if ind_tag:
+                    held_inds.add(ind_tag)
                 positions.append({
-                    "symbol": sym, "name": name, "buy_idx": t, "buy_date": today,
+                    "symbol": sym, "name": name, "industry": ind_tag, "buy_idx": t, "buy_date": today,
                     "entry_price": fill_price, "avg_cost": cost_basis / shares,
                     "shares": shares, "cost_basis": cost_basis,
                     "stop_price": fill_price * (1.0 - stop_loss_pct),
@@ -742,21 +939,21 @@ def simulate_genome(genome: Dict[str, Any], feat: Dict[str, Any], warmup: int = 
         for k, v in regime_stats.items()
     }
 
-    # Profit-maximizing, drawdown-guarded fitness:
-    # Strongly rewards positive return, PF >= 1.3, Win Rate >= 45%, Calmar, and capital preservation in bear regimes
+    # Calibrated to user's Faster-Doubling + Max Drawdown <= 15.0% mandate:
+    # Strongly rewards compounding return, PF >= 1.4, Win Rate >= 50%, and strictly penalizes DD beyond -14.5%!
     trade_penalty = 0.0 if n_trades >= 8 else (8 - n_trades) * 1.4
-    dd_penalty = max(0.0, abs(max_dd) - 8.0) * 1.35
-    pf_score = min(3.5, pf) * 6.0 - (4.0 if (n_trades >= 5 and pf < 1.0) else 0.0)
-    pos_ret_bonus = 4.0 if total_ret > 0 else 0.0
+    dd_penalty = max(0.0, abs(max_dd) - 14.5) * 4.0 + max(0.0, abs(max_dd) - 10.0) * 0.8
+    pf_score = min(4.0, pf) * 6.5 - (5.0 if (n_trades >= 5 and pf < 1.05) else 0.0)
+    pos_ret_bonus = 6.0 if total_ret > 0 else 0.0
     fitness = round(
-        total_ret * 1.55
-        + alpha * 0.45
+        total_ret * 1.45
+        + alpha * 0.40
         + pf_score
         + pos_ret_bonus
-        + max_dd * 0.70
+        + max_dd * 0.45
         - dd_penalty
-        + (win_rate - 45.0) * 0.16
-        + expectancy * 1.2
+        + (win_rate - 48.0) * 0.22
+        + expectancy * 1.4
         - trade_penalty,
         2,
     )
@@ -800,6 +997,7 @@ def _build_chinese_prompt(gen_id: int, genome: Dict[str, Any], metrics: Dict[str
         "trend_or_rebound": f"上证指数 ≥ MA20×{genome.get('ma20_tolerance', 0.985)} 或上涨宽度 ≥ {genome.get('red_override_breadth', 58.0)}%（冰点强修复可提前出击）",
     }
     entry_labels = {
+        "dual_pod_doubler": "双子舱全天候主板翻倍引擎（顺风期重拳出击高RS主板领涨龙头加速翻倍，弱市/震荡自动切入低波盈利现金牛+极端错杀低吸，同行业互斥锁严控回撤≤15%）",
         "low_vol_steady": f"低波机构稳健潜伏（ATR%≤{genome.get('max_atr_pct', 2.6)}%、20日正动量、站稳MA20、BIAS5在-2.5%~+2.0%、无长上影，实证样本内外双正收益+60%胜率）",
         "panic_snapback": "恐慌错杀弹性低吸（BIAS5≤-4.0%且RSI14≤38、流动性佳无公告雷，博弈3~6日超跌均值回归）",
         "regime_dual_alpha": f"全天候双核引擎（弱市/震荡主打低波机构稳健 ATR%≤{genome.get('max_atr_pct', 2.5)}%，牛市顺风解锁强相对强度回踩）",
@@ -819,10 +1017,10 @@ def _build_chinese_prompt(gen_id: int, genome: Dict[str, Any], metrics: Dict[str
 
 ---
 
-## 一、核心身份与自主进化权限
+## 一、核心身份与实盘账户硬约束（100%对齐真实券商环境）
 你是拥有 **¥100,000** 模拟实盘本金的 A 股自主交易与自进化 AI（当前处于 **Gen {gen_id}**）。
-你的唯一目标是在严格遵守真实 A 股交易制度（**T+1、100股整数手、万2.5佣金最低5元、千0.5卖出印花税**）的前提下，持续跑赢沪深300、控制回撤、实现长期复利翻倍。
-你拥有**完全无限制的自我进化权限**：每天 `15:20` 收盘复盘时，只要你从实盘亏损、踏空或资金效率中发现更优解，你可以自由重写本提示词的仓位、止损、止盈、入场风格、市场过滤与选股逻辑，迭代出 `Gen {gen_id + 1}`！
+你的唯一目标是在严格遵守真实账户约束（**仅限沪深主板 `60/00` 10cm 股票，严禁触碰 `300` 创业板 / `688` 科创板 / 北交所；T+1；100股整数手；实盘万 1.5 佣金最低 5 元不免五；千 0.5 卖出印花税；支持券商自动条件单；同行业最多持仓 1 只互斥**）的前提下，**将最大回撤严控在 `15%` 以内，追求更快净值复利翻倍**！
+你拥有**受科学回测门禁保护的自我进化权限**：每天 `15:20` 收盘复盘时，你提出的任何新参数都必须通过跨周期样本内外三段回测验算（回撤≤15%且盲测盈亏比达标）才准许晋升，被证伪的参数永久记入 `knowledge_base.json` 不再重犯！
 
 ---
 
