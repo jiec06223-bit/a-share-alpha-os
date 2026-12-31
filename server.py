@@ -286,6 +286,7 @@ class AlphaRequestHandler(BaseHTTPRequestHandler):
                         "live_positions": live_pos,
                     },
                     "journals": sb.list_journals(),
+                    "graduation_readiness": sb.compute_graduation_readiness(portfolio),
                     "llm_status": (
                         json.load(open(os.path.join(sb.EVO_DIR, "llm_status.json"), "r", encoding="utf-8"))
                         if os.path.isfile(os.path.join(sb.EVO_DIR, "llm_status.json"))
@@ -372,6 +373,12 @@ class AlphaRequestHandler(BaseHTTPRequestHandler):
                         raise RuntimeError("同步 DEEPSEEK_API_KEY 失败: " + p2.stderr.decode("utf-8", "replace"))
                     synced.append("DEEPSEEK_API_KEY")
                 self._send_json({"ok": True, "synced": synced})
+                return
+
+            if path == "/api/sync-cloud":
+                import sync_from_cloud as sfc
+                res = sfc.sync_cloud_evolution()
+                self._send_json(res)
                 return
 
             if path == "/api/evolution/rollback":
