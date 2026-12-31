@@ -979,6 +979,7 @@ def simulate_genome(
         "fitness_score": fitness,
         "equity_curve": equity_curve,
         "sample_trades": closed_trades[-15:],
+        "all_trades": closed_trades,
         "test_start": dates[warmup],
         "test_end": dates[-1],
         "test_days": len(equity_curve),
@@ -1312,5 +1313,71 @@ def run_pre_evolution(force_refresh: bool = False) -> Dict[str, Any]:
     return bt_summary
 
 
+def export_evo_trades_history(
+    gen_id: Optional[int] = None,
+    strat: Optional[Dict[str, Any]] = None,
+) -> Optional[Dict[str, Any]]:
+    """
+    Re-simulate the active evolved strategy on the cached multi-year Main-Board dataset
+    and persist its complete verified closed trade log & equity curve into
+    evolution/evo_trades_history.json for transparent dashboard audit.
+    """
+    if not os.path.isfile(HIST_CACHE_PATH):
+        return None
+    with open(HIST_CACHE_PATH, "r", encoding="utf-8") as f:
+        dataset = json.load(f)
+    if not dataset or not dataset.get("dates"):
+        return None
+    feat = _precompute_features(dataset)
+    active_gen = int(gen_id if gen_id is not None else sb.get_active_gen_id())
+    genome = strat or sb.load_active_strategy()
+    res = simulate_genome(genome, feat)
+
+    # Compact daily curve (every 2nd day + first & last for snappy browser rendering ~14 KB)
+    raw_curve = res.get("equity_curve") or []
+    compact_curve = []
+    for i, pt in enumerate(raw_curve):
+        if i == 0 or i == len(raw_curve) - 1 or i % 2 == 0:
+            compact_curve.append({
+                "date": pt["date"],
+                "cum_return_pct": pt["cum_return_pct"],
+                "hs300_cum_pct": pt["hs300_cum_pct"],
+                "equity": pt["equity"],
+            })
+
+    all_trades = list(reversed(res.get("all_trades") or []))
+    payload = {
+        "generated_at": dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        "gen_id": active_gen,
+        "style_name": genome.get("style_name", f"Gen {active_gen}"),
+        "universe_size": len(dataset.get("stocks") or {}),
+        "test_start": res["test_start"],
+        "test_end": res["test_end"],
+        "test_days": res["test_days"],
+        "total_return_pct": res["total_return_pct"],
+        "final_equity": res["final_equity"],
+        "hs300_return_pct": res["hs300_return_pct"],
+        "alpha_vs_hs300_pct": res["alpha_vs_hs300_pct"],
+        "win_rate_pct": res["win_rate_pct"],
+        "profit_factor": res["profit_factor"],
+        "max_drawdown_pct": res["max_drawdown_pct"],
+        "avg_win_pct": res["avg_win_pct"],
+        "avg_loss_pct": res["avg_loss_pct"],
+        "total_fees": res["total_fees"],
+        "trade_count": res["trade_count"],
+        "regime_breakdown": res["regime_breakdown"],
+        "exit_reasons": res["exit_reasons"],
+        "equity_curve": compact_curve,
+        "trades": all_trades,
+    }
+    with open(sb.EVO_TRADES_HISTORY_PATH, "w", encoding="utf-8") as f:
+        json.dump(payload, f, ensure_ascii=False, separators=(",", ":"))
+    print(f"[BacktestEvolve] Exported {len(all_trades)} verified trades for Gen {active_gen} -> {sb.EVO_TRADES_HISTORY_PATH}")
+    return payload
+
+
 if __name__ == "__main__":
-    run_pre_evolution(force_refresh="--refresh" in sys.argv)
+    if "--export-trades" in sys.argv:
+        export_evo_trades_history()
+    else:
+        run_pre_evolution(force_refresh="--refresh" in sys.argv)
