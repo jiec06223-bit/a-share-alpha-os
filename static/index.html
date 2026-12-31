@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=5.0" />
+  <link rel="stylesheet" href="./styles.css?v=5.1" />
 </head>
 <body>
   <div class="app-shell">
@@ -27,7 +27,14 @@
           <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></svg>
           <span class="nav-item-copy">
             <span class="nav-item-title">实盘组合</span>
-            <span class="nav-item-sub">Portfolio &amp; Risk</span>
+            <span class="nav-item-sub">Portfolio &amp; NAV</span>
+          </span>
+        </button>
+        <button class="nav-item" data-tab="learning">
+          <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
+          <span class="nav-item-copy">
+            <span class="nav-item-title">进化与学习</span>
+            <span class="nav-item-sub">Learning &amp; Trades</span>
           </span>
         </button>
         <button class="nav-item" data-tab="dashboard">
@@ -56,7 +63,7 @@
         <div class="spec-rows mono">
           <div class="spec-row"><span>标的权限</span><b>纯沪深主板 60/00</b></div>
           <div class="spec-row"><span>佣金模型</span><b>万1.5不免五</b></div>
-          <div class="spec-row"><span>仓位结构</span><b id="sideSlotRule">3 × 33% 互斥</b></div>
+          <div class="spec-row"><span>仓位结构</span><b id="sideSlotRule">3 × 32% 互斥</b></div>
           <div class="spec-row"><span>回撤红线</span><b class="down">≤ 15.0%</b></div>
           <div class="spec-row"><span>调度时段</span><b>09:40·14:10·15:20</b></div>
         </div>
@@ -109,22 +116,23 @@
       <main class="canvas">
         <div id="globalBillingAlert" style="display:none;margin-bottom:12px;"></div>
 
-        <!-- ==================== VIEW 1: PORTFOLIO & QUANT RISK DESK ==================== -->
+        <!-- ==================== VIEW 1: PORTFOLIO & SIMULATION NAV DESK ==================== -->
         <section id="tab-autoevo" class="tab-panel active">
           <!-- Unified Architectural KPI Strip -->
           <div id="autoEvoKpiStrip" class="arch-kpi-strip"></div>
 
-          <!-- Primary Analytical Split: Interactive Equity Terminal (7) + Holdings & Conditional Orders (5) -->
+          <!-- Primary Analytical Split: Dual-Mode Interactive Equity Curve (7) + Holdings & Conditional Orders (5) -->
           <div class="grid-12 mt-12">
             <div class="panel col-7">
-              <div class="panel-head">
+              <div class="panel-head panel-head-tabs">
                 <div class="panel-title-grp">
-                  <span class="panel-title">实盘净值曲线</span>
-                  <span class="panel-sub mono">CNY 100,000 BENCHMARK vs CSI 300</span>
+                  <span class="panel-title">净值曲线</span>
+                  <div id="curveModeTabs" class="seg-tabs">
+                    <button class="seg-tab active" data-cmode="live">实盘模拟曲线</button>
+                    <button class="seg-tab" data-cmode="evo3y">Gen 12 三年进化 (696日)</button>
+                  </div>
                 </div>
-                <div class="panel-head-right">
-                  <span id="liveSimBadge" class="badge mono">--</span>
-                </div>
+                <span id="liveSimBadge" class="badge mono">--</span>
               </div>
               <div class="chart-stage chart-stage-lg">
                 <canvas id="liveCurveCanvas" class="chart-canvas"></canvas>
@@ -137,7 +145,7 @@
               <div class="panel-head">
                 <div class="panel-title-grp">
                   <span class="panel-title">持仓头寸与券商条件单</span>
-                  <span class="panel-sub mono">AUTO CONDITIONAL ORDERS</span>
+                  <span class="panel-sub mono">CONDITIONAL ORDERS</span>
                 </div>
                 <span id="posCountPill" class="badge badge-gold mono">0 / 3</span>
               </div>
@@ -145,39 +153,40 @@
             </div>
           </div>
 
-          <!-- Operational Split: Execution Blotter (8) + Shadow Risk Audit (4) -->
+          <!-- Simulation Data Center: Daily NAV Ledger (7) + Shadow Audit with Per-Stock Proof (5) -->
           <div class="grid-12 mt-12">
-            <div class="panel col-8">
+            <div class="panel col-7">
               <div class="panel-head">
                 <div class="panel-title-grp">
-                  <span class="panel-title">成交明细账本</span>
-                  <span class="panel-sub mono">EXECUTION BLOTTER · T+1 · 100 SHARES</span>
+                  <span class="panel-title">模拟盘每日净值台账</span>
+                  <span class="panel-sub mono">DAILY SIMULATION NAV LEDGER</span>
                 </div>
-                <span id="simFeesBadge" class="badge mono">累计费用 ¥0</span>
+                <span id="navDaysBadge" class="badge mono">0 交易日</span>
               </div>
-              <div class="table-wrap" style="max-height:240px;">
+              <div class="table-wrap" style="max-height:245px;">
                 <table class="qtable">
                   <thead>
                     <tr>
-                      <th>日期 / 版本</th>
-                      <th>方向</th>
-                      <th>证券</th>
-                      <th class="num-col">成交价 × 股数</th>
-                      <th class="num-col">费用</th>
-                      <th class="num-col">已实现盈亏</th>
-                      <th>执行归因</th>
+                      <th>日期</th>
+                      <th>策略版本</th>
+                      <th class="num-col">总权益</th>
+                      <th class="num-col">可用现金</th>
+                      <th class="num-col">持仓市值</th>
+                      <th class="num-col">累计收益</th>
+                      <th class="num-col">沪深300</th>
+                      <th>当日动作</th>
                     </tr>
                   </thead>
-                  <tbody id="simTradesBody"></tbody>
+                  <tbody id="dailyNavLedgerBody"></tbody>
                 </table>
               </div>
             </div>
 
-            <div class="panel col-4">
+            <div class="panel col-5">
               <div class="panel-head">
                 <div class="panel-title-grp">
                   <span class="panel-title">空仓影子核验</span>
-                  <span class="panel-sub mono">SHADOW AUDIT</span>
+                  <span class="panel-sub mono">OPPORTUNITY COST AUDIT</span>
                 </div>
                 <span id="shadowStatsBadge" class="badge mono">避险 0 / 踏空 0</span>
               </div>
@@ -185,55 +194,141 @@
             </div>
           </div>
 
-          <!-- Unified Bottom Research & Governance Panel (3 Clean Tabs, ZERO Prompt Studio) -->
+          <!-- Quick Dual-Track Trade Blotter + Direct Jump to AI Learning Center -->
           <div class="panel mt-12">
             <div class="panel-head panel-head-tabs">
-              <div id="researchTabs" class="seg-tabs">
-                <button class="seg-tab active" data-rtab="journal">每日复盘报告</button>
-                <button class="seg-tab" data-rtab="versions">策略版本审计</button>
-                <button class="seg-tab" data-rtab="graduation">实盘毕业评估</button>
+              <div class="panel-title-grp">
+                <span class="panel-title">交易记录账本</span>
+                <div id="homeTradeTabs" class="seg-tabs">
+                  <button class="seg-tab active" data-htrade="evo">自进化验证成交 <span id="homeEvoCnt" class="mono">(--)</span></button>
+                  <button class="seg-tab" data-htrade="live">实盘模拟成交 <span id="homeLiveCnt" class="mono">(0)</span></button>
+                </div>
               </div>
-              <div id="journalControls" class="panel-head-right">
-                <select id="journalSelect" class="qselect mono"></select>
-              </div>
-            </div>
-
-            <!-- Sub-panel A: Formatted Daily Journal -->
-            <div id="rpanel-journal" class="rpanel active">
-              <div id="journalViewer" class="report-body">正在加载复盘报告...</div>
-            </div>
-
-            <!-- Sub-panel B: Quantitative Strategy Version Audit Table (No Prompt Editor!) -->
-            <div id="rpanel-versions" class="rpanel">
-              <div class="table-wrap" style="max-height:320px;">
-                <table class="qtable">
-                  <thead>
-                    <tr>
-                      <th>版本</th>
-                      <th>策略模型</th>
-                      <th>来源</th>
-                      <th class="num-col">回测收益</th>
-                      <th class="num-col">超额 Alpha</th>
-                      <th class="num-col">胜率 / PF</th>
-                      <th class="num-col">最大回撤</th>
-                      <th>核心迭代说明</th>
-                    </tr>
-                  </thead>
-                  <tbody id="versionsAuditBody"></tbody>
-                </table>
+              <div class="panel-head-right">
+                <span id="simFeesBadge" class="badge mono">费用 ¥0</span>
+                <button class="btn btn-sm btn-gold" onclick="switchTab('learning')">进入进化与学习中心 →</button>
               </div>
             </div>
-
-            <!-- Sub-panel C: Live Graduation Readiness Matrix -->
-            <div id="rpanel-graduation" class="rpanel">
-              <div id="graduationMatrix"></div>
+            <div class="table-wrap" style="max-height:260px;">
+              <table class="qtable">
+                <thead id="homeTradesHead"></thead>
+                <tbody id="homeTradesBody"></tbody>
+              </table>
             </div>
           </div>
         </section>
 
-        <!-- ==================== VIEW 2: MARKET DESK & MAIN-BOARD SCREENER ==================== -->
+        <!-- ==================== VIEW 2: AI LEARNING, KNOWLEDGE BASE & SELF-EVOLUTION TRADES ==================== -->
+        <section id="tab-learning" class="tab-panel">
+          <!-- Unified 4-Col Architectural Learning & Self-Evolution Strip -->
+          <div id="learningKpiStrip" class="arch-kpi-strip arch-kpi-4"></div>
+
+          <!-- Row 1: Daily Learning Reports (7) + Knowledge Base & Falsified Hypotheses (5) -->
+          <div class="grid-12 mt-12">
+            <div class="panel col-7">
+              <div class="panel-head panel-head-tabs">
+                <div class="panel-title-grp">
+                  <span class="panel-title">每日学习成果与复盘报告</span>
+                  <div id="reportKindTabs" class="seg-tabs">
+                    <button class="seg-tab active" data-rkind="daily">每日复盘日记</button>
+                    <button class="seg-tab" data-rkind="weekly">周度策略体检</button>
+                  </div>
+                </div>
+                <div class="panel-head-right">
+                  <select id="journalSelect" class="qselect mono"></select>
+                  <select id="weeklySelect" class="qselect mono" style="display:none;"></select>
+                </div>
+              </div>
+              <div id="journalViewer" class="report-body report-body-tall">正在加载每日学习报告...</div>
+            </div>
+
+            <div class="panel col-5">
+              <div class="panel-head panel-head-tabs">
+                <div id="kbTabs" class="seg-tabs">
+                  <button class="seg-tab active" data-kbtab="falsified">已证伪假说</button>
+                  <button class="seg-tab" data-kbtab="lessons">各代经验沉淀</button>
+                  <button class="seg-tab" data-kbtab="graduation">实盘毕业评估</button>
+                </div>
+                <span id="kbCountBadge" class="badge badge-gold mono">--</span>
+              </div>
+
+              <div id="kbpanel-falsified" class="kbpanel active">
+                <div id="falsifiedList" class="kb-stack"></div>
+              </div>
+
+              <div id="kbpanel-lessons" class="kbpanel">
+                <div id="lessonsTimeline" class="kb-stack"></div>
+              </div>
+
+              <div id="kbpanel-graduation" class="kbpanel">
+                <div id="graduationMatrix"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Row 2: Full Filterable Self-Evolution Trading Blotter -->
+          <div class="panel mt-12">
+            <div class="panel-head panel-head-tabs">
+              <div class="panel-title-grp">
+                <span class="panel-title">自我进化完整交易记录</span>
+                <div id="evoTradeSourceTabs" class="seg-tabs">
+                  <button class="seg-tab active" data-tsrc="evo">Gen 12 自进化验证成交</button>
+                  <button class="seg-tab" data-tsrc="live">实盘模拟成交</button>
+                </div>
+              </div>
+              <div id="evoTradeFilters" class="filter-row">
+                <button class="fchip active" data-flt="ALL">全部</button>
+                <button class="fchip" data-flt="WIN">盈利单</button>
+                <button class="fchip" data-flt="LOSS">亏损单</button>
+                <button class="fchip" data-flt="TRAILING_STOP">移动止盈</button>
+                <button class="fchip" data-flt="BREAKEVEN_STOP">保本出场</button>
+                <button class="fchip" data-flt="TAKE_PROFIT">目标止盈</button>
+                <button class="fchip" data-flt="STOP_LOSS">刚性止损</button>
+                <button class="fchip" data-flt="MAX_HOLD">到期换仓</button>
+              </div>
+            </div>
+
+            <div id="exitReasonStrip" class="exit-strip mono"></div>
+
+            <div class="table-wrap mt-8" style="max-height:360px;">
+              <table class="qtable">
+                <thead id="evoTradesHead"></thead>
+                <tbody id="evoTradesBody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Row 3: Full Quantitative Generation Audit Table (Gen 1 -> Gen 12) -->
+          <div class="panel mt-12">
+            <div class="panel-head">
+              <div class="panel-title-grp">
+                <span class="panel-title">策略代际自我进化历程</span>
+                <span class="panel-sub mono">GENERATION AUDIT · GEN 1 → LATEST</span>
+              </div>
+              <span id="genCountBadge" class="badge badge-gold mono">-- 代</span>
+            </div>
+            <div class="table-wrap" style="max-height:290px;">
+              <table class="qtable">
+                <thead>
+                  <tr>
+                    <th>版本</th>
+                    <th>策略模型</th>
+                    <th>来源</th>
+                    <th class="num-col">回测收益</th>
+                    <th class="num-col">超额 Alpha</th>
+                    <th class="num-col">胜率 / PF</th>
+                    <th class="num-col">最大回撤</th>
+                    <th>核心迭代归因</th>
+                  </tr>
+                </thead>
+                <tbody id="versionsAuditBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== VIEW 3: MARKET DESK & MAIN-BOARD SCREENER ==================== -->
         <section id="tab-dashboard" class="tab-panel">
-          <!-- Institutional Gate & Funnel Command Banner -->
           <div id="dailyVerdictBanner" class="gate-banner">
             <div class="gate-main">
               <div class="gate-meta-row">
@@ -249,10 +344,8 @@
             <button id="rescanRadarBtn" class="btn btn-sm btn-ghost">重新扫描</button>
           </div>
 
-          <!-- Buy Picks / Watchlist Strip -->
           <div id="verdictPicksArea" class="mt-12"></div>
 
-          <!-- 3-Column Macro / Sentiment / Pure Main-Board Radar -->
           <div class="grid-3 mt-12">
             <div class="panel">
               <div class="panel-head">
@@ -329,13 +422,10 @@
             </div>
           </div>
 
-          <!-- Sector Flows (7) + 7x24 Wire (5) -->
           <div class="grid-12 mt-12">
             <div class="panel col-7">
               <div class="panel-head panel-head-tabs">
-                <div class="panel-title-grp">
-                  <span class="panel-title">板块轮动与资金流向</span>
-                </div>
+                <div class="panel-title-grp"><span class="panel-title">板块轮动与资金流向</span></div>
                 <div id="marketSubTabs" class="seg-tabs">
                   <button class="seg-tab active" data-sub="industries">行业</button>
                   <button class="seg-tab" data-sub="concepts">概念</button>
@@ -366,7 +456,7 @@
           </div>
         </section>
 
-        <!-- ==================== VIEW 3: SECURITY DIAGNOSIS TERMINAL ==================== -->
+        <!-- ==================== VIEW 4: SECURITY DIAGNOSIS TERMINAL ==================== -->
         <section id="tab-stock" class="tab-panel">
           <div class="sec-toolbar">
             <div class="sec-search-row">
@@ -376,7 +466,6 @@
             <div id="hotQuickChips" class="chip-row"></div>
           </div>
 
-          <!-- Unified Security Quote Header Strip -->
           <div class="panel sec-hero-strip mt-12">
             <div class="sec-hero-left">
               <div id="stockScoreCircle" class="score-ring">
@@ -400,7 +489,6 @@
             </div>
           </div>
 
-          <!-- Main Terminal Split: TradingView K-Line (8) + Level-2 Order Book & Flow (4) -->
           <div class="grid-12 mt-12">
             <div class="panel col-8">
               <div class="panel-head">
@@ -433,13 +521,10 @@
             </div>
           </div>
 
-          <!-- Quantitative Audit (5) + Position Plan & T+1 Playbook (7) -->
           <div class="grid-12 mt-12">
             <div class="panel col-5">
               <div class="panel-head">
-                <div class="panel-title-grp">
-                  <span class="panel-title">五维评分与排雷审计</span>
-                </div>
+                <div class="panel-title-grp"><span class="panel-title">五维评分与排雷审计</span></div>
                 <span id="mineBadge" class="badge badge-down">排雷通过</span>
               </div>
               <div class="radar-audit-row">
@@ -451,9 +536,7 @@
 
             <div class="panel col-7">
               <div class="panel-head">
-                <div class="panel-title-grp">
-                  <span class="panel-title">仓位风控计划与次日 T+1 剧本</span>
-                </div>
+                <div class="panel-title-grp"><span class="panel-title">仓位风控计划与次日 T+1 剧本</span></div>
                 <span id="evBadge" class="badge badge-gold mono">EV --</span>
               </div>
               <div id="tradingPlanGrid" class="plan-grid-3"></div>
@@ -467,6 +550,6 @@
   </div>
 
   <div id="toast" class="toast"></div>
-  <script src="./app.js?v=5.0"></script>
+  <script src="./app.js?v=5.1"></script>
 </body>
 </html>
