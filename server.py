@@ -299,6 +299,8 @@ class AlphaRequestHandler(BaseHTTPRequestHandler):
                         "live_positions": live_pos,
                     },
                     "journals": sb.list_journals(),
+                    "weekly_reports": sb.list_weekly_reports(),
+                    "evo_trades_history": sb.load_evo_trades_history(),
                     "graduation_readiness": sb.compute_graduation_readiness(portfolio),
                     "knowledge_base": sb.load_knowledge_base(),
                     "llm_status": (
@@ -328,6 +330,15 @@ class AlphaRequestHandler(BaseHTTPRequestHandler):
                     date_str = js[0]["date"] if js else ""
                 txt = sb.read_journal(date_str) if date_str else ""
                 self._send_json({"ok": True, "date": date_str, "content": txt})
+                return
+
+            if path == "/api/evolution/weekly":
+                rep_id = (qs.get("id") or [""])[0]
+                if not rep_id:
+                    ws = sb.list_weekly_reports()
+                    rep_id = ws[0]["id"] if ws else ""
+                txt = sb.read_weekly_report(rep_id) if rep_id else ""
+                self._send_json({"ok": True, "id": rep_id, "content": txt})
                 return
 
             if path == "/api/prompt/download":
