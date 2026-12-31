@@ -185,6 +185,8 @@ def main() -> None:
             tot = float(bal.get("total_balance", 0.0))
             low_flag = " ⚠️ **余额偏低，请及时充值：https://platform.deepseek.com/top_up**" if bal.get("low_balance") else "（正常）"
             lines.append(f"- **DeepSeek 备用余额**：**`{sym}{tot:.2f}`** {low_flag}")
+        if llm_status.get("tushare_status"):
+            lines.append(f"- **Tushare Pro 数据源**：{llm_status['tushare_status'].get('summary', '')}")
         for al in llm_status.get("billing_alerts") or []:
             lines.append(f"- 🚨 **充值/额度告警 [{al.get('provider')}]**：{al.get('message')} {al.get('top_up_url', '')}")
 
