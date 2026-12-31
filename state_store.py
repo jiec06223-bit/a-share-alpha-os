@@ -73,10 +73,14 @@ def _default_state() -> Dict[str, Any]:
         "iteration_count": 0,
         "updated_at": now,
         "account_config": {
-            "capital_wan": 10.0,       # 小资金默认 10 万元（可在页面实时修改）
-            "max_risk_per_trade_pct": 2.0,  # 单笔最大亏损锁死 <= 总资金 2%
-            "max_holdings": 3,         # 极度聚焦 1~3 只
-            "single_pos_cap_pct": 35.0,
+            "capital_wan": 10.0,            # 实盘本金 10 万元
+            "max_risk_per_trade_pct": 2.4,  # 适配 15% 最大回撤预算与翻倍目标
+            "max_holdings": 2,              # 万1.5不免五最优单笔≥3.34万 -> 聚焦 2~3 只主板核心
+            "single_pos_cap_pct": 48.0,
+            "main_board_only": True,        # 仅限沪深主板 (60/00)，禁买创业板(300)/科创板(688)/北交所
+            "commission_rate": 0.00015,     # 万1.5 不免五
+            "supports_conditional_orders": True,
+            "max_drawdown_tolerance_pct": 15.0,
         },
         "weights": dict(DEFAULT_WEIGHTS),
         "rule_patches": [
