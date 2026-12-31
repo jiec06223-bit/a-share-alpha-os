@@ -18,12 +18,13 @@ ACTIVE_PROMPT_PATH = os.path.join(EVO_DIR, "ACTIVE_PROMPT.md")
 ACTIVE_STRATEGY_PATH = os.path.join(EVO_DIR, "active_strategy.json")
 SIM_PORTFOLIO_PATH = os.path.join(EVO_DIR, "sim_portfolio.json")
 EVO_LOG_PATH = os.path.join(EVO_DIR, "evolution_log.json")
+KNOWLEDGE_BASE_PATH = os.path.join(EVO_DIR, "knowledge_base.json")
 PROMPT_HIST_DIR = os.path.join(EVO_DIR, "prompt_history")
 JOURNALS_DIR = os.path.join(EVO_DIR, "daily_journals")
 
 _LOCK = threading.Lock()
 
-COMMISSION_RATE = 0.00025   # 万2.5 佣金（买卖双边，最低5元）
+COMMISSION_RATE = 0.00015   # 万1.5 实盘佣金（买卖双边，最低5元不免五 -> 单笔≥3.34万达最优费率）
 MIN_COMMISSION = 5.0
 STAMP_DUTY_RATE = 0.0005    # 千0.5 印花税（仅卖出）
 
@@ -201,8 +202,11 @@ def execute_buy(
     reason: str,
     pattern: str = "自主策略买点",
     trade_date: Optional[str] = None,
+    industry: str = "",
 ) -> Dict[str, Any]:
-    """Execute simulated A-share buy (100-share lots, real commission, T+1 lock)."""
+    """Execute simulated A-share buy (pure Main-Board 60/00, 100-share lots, 万1.5 min ¥5 commission, T+1 lock)."""
+    if not str(symbol).startswith(("sh60", "sz00")):
+        raise ValueError(f"账户权限拦截：仅允许买入沪深主板(60/00)股票，禁止买入 {symbol} ({name})")
     if lots < 1:
         raise ValueError("买入最低必须为 1 手 (100 股)")
     if price <= 0:
@@ -254,6 +258,7 @@ def execute_buy(
             "target_price": round(float(target_price), 2),
             "peak_price": round(price, 3),
             "pattern": pattern,
+            "industry": industry,
             "reason": reason,
             "entry_gen": gen_id,
             "created_at": now_ts,
@@ -767,10 +772,68 @@ def check_and_auto_rollback(
     }
 
 
+def build_conditional_orders(
+    symbol: str,
+    code: str,
+    name: str,
+    entry_or_cost: float,
+    current_price: float,
+    stop_loss: float,
+    target_price: float,
+    peak_price: float = 0.0,
+    breakeven_trig_pct: float = 4.0,
+    trailing_trig_pct: float = 6.5,
+    trailing_dd_pct: float = 3.0,
+    shares: int = 100,
+    sellable_shares: int = 100,
+) -> Dict[str, Any]:
+    """
+    Generate copy-ready broker App Conditional Order (条件单) parameters for the user's real account:
+    1) Rigid / Breakeven Stop-Loss Conditional Order (止损条件单)
+    2) Trailing Pullback Take-Profit Conditional Order (回落止盈条件单)
+    3) Target Limit Take-Profit Order (目标止盈条件单)
+    """
+    cost = max(0.01, float(entry_or_cost))
+    peak = max(cost, float(current_price or cost), float(peak_price or 0.0))
+    be_trigger_price = round(cost * (1.0 + breakeven_trig_pct / 100.0), 2)
+    be_lock_price = round(cost * 1.004, 2)  # covers 万1.5×2 + 千0.5 stamp duty + slippage
+    be_armed = peak >= be_trigger_price
+    eff_stop = max(float(stop_loss), be_lock_price) if be_armed else round(float(stop_loss), 2)
+    stop_order_limit = round(eff_stop * 0.988, 2)  # -1.2% aggressive limit price to guarantee fill without hitting limit-down
+    trail_trigger_price = round(cost * (1.0 + trailing_trig_pct / 100.0), 2)
+
+    t1_note = "今日T+1可卖，请立即在券商App设置以下条件单" if sellable_shares >= 100 else "今日新买T+1锁定，请于今晚收盘后/明早9:15前预先挂好明日生效条件单"
+    return {
+        "symbol": symbol,
+        "code": code,
+        "name": name,
+        "shares": shares,
+        "sellable_shares": sellable_shares,
+        "status_note": t1_note,
+        "breakeven_armed": be_armed,
+        "stop_order": {
+            "type": "保本止损条件单" if be_armed else "刚性止损条件单",
+            "trigger_cond": f"最新价 ≤ {eff_stop:.2f} 元",
+            "entrust_price": f"对手价/市价（或限价 {stop_order_limit:.2f} 元防踏空滑点）",
+            "note": f"已越过+{breakeven_trig_pct}%保本线({be_trigger_price:.2f})，止损已锁死在成本+0.4%" if be_armed else f"一旦盘中冲上 {be_trigger_price:.2f} 元(+{breakeven_trig_pct}%)，请把止损触发价上移至 {be_lock_price:.2f} 元保本",
+        },
+        "trailing_order": {
+            "type": "回落移动止盈条件单",
+            "trigger_cond": f"基准触发价 ≥ {trail_trigger_price:.2f} 元 (+{trailing_trig_pct:.1f}%) 且自最高点累计回落 ≥ {trailing_dd_pct:.1f}%",
+            "entrust_price": "五档即成剩撤 / 市价委托",
+        },
+        "target_order": {
+            "type": "目标止盈条件单",
+            "trigger_cond": f"最新价 ≥ {float(target_price):.2f} 元",
+            "entrust_price": f"限价 {float(target_price):.2f} 元",
+        },
+    }
+
+
 def compute_graduation_readiness(portfolio: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """
-    P2 Live-Trading Graduation Scorecard:
-    Objective gates that the ¥100k paper AI must clear before risking real capital.
+    P2 Live-Trading Graduation Scorecard (calibrated to user's 15% max drawdown & faster-doubling profile):
+    Objective gates that the ¥100k paper AI must clear before scaling real capital.
     """
     p = portfolio or load_portfolio()
     stats = p.get("stats") or {}
@@ -786,9 +849,9 @@ def compute_graduation_readiness(portfolio: Optional[Dict[str, Any]] = None) -> 
         {"key": "trading_days", "label": "实盘模拟交易日 ≥ 20天", "current": f"{days} 天", "passed": days >= 20},
         {"key": "closed_trades", "label": "完整平仓闭环 ≥ 15笔", "current": f"{closed} 笔", "passed": closed >= 15},
         {"key": "positive_return", "label": "累计净值正收益 (> 0%)", "current": f"{cum_ret:+.2f}%", "passed": cum_ret > 0.0},
-        {"key": "drawdown_guard", "label": "最大回撤受控 (≤ 8.0%)", "current": f"{max_dd:.2f}%", "passed": max_dd >= -8.0},
-        {"key": "profit_factor", "label": "实盘盈亏比 PF ≥ 1.30", "current": f"{pf:.2f}", "passed": closed >= 5 and pf >= 1.30},
-        {"key": "win_rate", "label": "实盘胜率 ≥ 42.0%", "current": f"{win_rate:.1f}%", "passed": closed >= 5 and win_rate >= 42.0},
+        {"key": "drawdown_guard", "label": "最大回撤严控 (≤ 15.0%)", "current": f"{max_dd:.2f}%", "passed": max_dd >= -15.0},
+        {"key": "profit_factor", "label": "实盘盈亏比 PF ≥ 1.35", "current": f"{pf:.2f}", "passed": closed >= 5 and pf >= 1.35},
+        {"key": "win_rate", "label": "实盘胜率 ≥ 45.0%", "current": f"{win_rate:.1f}%", "passed": closed >= 5 and win_rate >= 45.0},
     ]
     passed_n = sum(1 for c in checks if c["passed"])
     ready = passed_n == len(checks)
@@ -797,7 +860,7 @@ def compute_graduation_readiness(portfolio: Optional[Dict[str, Any]] = None) -> 
         "passed_count": passed_n,
         "total_checks": len(checks),
         "progress_pct": round(passed_n / len(checks) * 100.0, 1),
-        "verdict": "✅ 已通过实盘毕业门槛，可小仓跟单验证" if ready else f"🧪 模拟验证期 ({passed_n}/{len(checks)} 达标，建议达标后再上真钱实盘)",
+        "verdict": "✅ 已通过实盘毕业门槛，可结合券商条件单跟单" if ready else f"🧪 模拟验证期 ({passed_n}/{len(checks)} 达标，纯主板+万1.5实盘校准中)",
         "checks": checks,
     }
 
@@ -840,3 +903,94 @@ def read_journal(date_str: str) -> str:
         return ""
     with open(path, "r", encoding="utf-8") as f:
         return f.read()
+
+
+# ---------------------------------------------------------------------------
+# Evolution 2.0 Persistent Knowledge Base (Falsified Hypotheses & Stock Memory)
+# ---------------------------------------------------------------------------
+
+def load_knowledge_base() -> Dict[str, Any]:
+    with _LOCK:
+        _ensure_dirs()
+        kb = _read_json(KNOWLEDGE_BASE_PATH, None)
+        if not kb:
+            now = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            kb = {
+                "updated_at": now,
+                "account_hard_rules": [
+                    "仅限沪深主板 (sh60xxxx / sz00xxxx, 10%涨跌幅)，严禁选入或推荐 300 创业板 / 688 科创板 / 北交所 / ST 股。",
+                    "真实佣金万1.5不免五（最低5元）+ 卖出千0.5印花税：单笔建仓 ≥ 33,400 元（占10万本金 33%~48%）可达万1.5最优费率，严禁低于1.5万碎单交易。",
+                    "支持券商自动条件单：每笔持仓必须同步生成【止损/保本条件单】+【回落移动止盈条件单】触发价。",
+                    "风险预算与目标：最大回撤硬红线 ≤ 15.0%，同行业最多持仓 1 只（行业互斥），追求更高复利翻倍速度。",
+                ],
+                "falsified_hypotheses": [
+                    {
+                        "date": "2026-12-30",
+                        "hypothesis": "将移动止盈收窄至 5% 触发 / 3% 回撤以提前锁利 (Gen 9)",
+                        "why_rejected": "实证将平均盈利从 +3.36% 压缩至 +1.72%，PF 从 0.46 腰斩至 0.25，被正常盘中波动扫出。",
+                    },
+                    {
+                        "date": "2026-12-31",
+                        "hypothesis": "在弱市/存量轮动市无条件追涨 20 日新高突破 (momentum_breakout)",
+                        "why_rejected": "实证 382 次样本 5 日胜率仅 35.3%、平均收益 -1.34%，遭遇 A 股 T+1 量化资金高开砸盘收割。",
+                    },
+                    {
+                        "date": "2026-12-31",
+                        "hypothesis": "同K线内用当日最高价触发保本止损再用当日最低价成交",
+                        "why_rejected": "因果顺序失真且在实盘条件单中会误杀低开高走强势股；保本与移动止盈必须锚定已确认峰值并覆盖双边税费(+0.4%~0.5%)。",
+                    },
+                ],
+                "stock_blacklist": [],
+                "stock_stats": {},
+                "min_cooldown_days": 3,
+            }
+            _write_json(KNOWLEDGE_BASE_PATH, kb)
+        kb.setdefault("account_hard_rules", [])
+        kb.setdefault("falsified_hypotheses", [])
+        kb.setdefault("stock_blacklist", [])
+        kb.setdefault("stock_stats", {})
+        return kb
+
+
+def record_falsified_hypothesis(hypothesis: str, why_rejected: str, date_str: Optional[str] = None) -> Dict[str, Any]:
+    kb = load_knowledge_base()
+    with _LOCK:
+        d = date_str or dt.datetime.now().strftime("%Y-%m-%d")
+        items = kb.get("falsified_hypotheses", [])
+        if not any(x.get("hypothesis") == hypothesis for x in items):
+            items.insert(0, {"date": d, "hypothesis": hypothesis, "why_rejected": why_rejected})
+            kb["falsified_hypotheses"] = items[:40]
+            kb["updated_at"] = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            _write_json(KNOWLEDGE_BASE_PATH, kb)
+    return kb
+
+
+def refresh_stock_memory(portfolio: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Build per-stock win/loss memory & auto-blacklist repeat trap stocks (>=2 losses, 0 wins, net <= -2000)."""
+    p = portfolio or load_portfolio()
+    kb = load_knowledge_base()
+    stats: Dict[str, Dict[str, Any]] = {}
+    for tr in p.get("trades", []):
+        if tr.get("side") != "SELL":
+            continue
+        sym = tr.get("symbol", "")
+        if not sym:
+            continue
+        rec = stats.setdefault(sym, {"name": tr.get("name", ""), "trades": 0, "wins": 0, "net_pnl": 0.0})
+        rec["trades"] += 1
+        pnl = float(tr.get("realized_pnl", 0.0))
+        if pnl > 0:
+            rec["wins"] += 1
+        rec["net_pnl"] = round(rec["net_pnl"] + pnl, 2)
+
+    blacklist = []
+    for sym, r in stats.items():
+        if r["trades"] >= 2 and r["wins"] == 0 and r["net_pnl"] <= -2000.0:
+            blacklist.append(sym)
+
+    with _LOCK:
+        kb["stock_stats"] = stats
+        kb["stock_blacklist"] = blacklist
+        kb["updated_at"] = dt.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        _write_json(KNOWLEDGE_BASE_PATH, kb)
+    return kb
