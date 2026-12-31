@@ -614,9 +614,18 @@ def export_cloud_site() -> str:
             "mutations": g.get("mutations", []),
         })
 
-    # Embed latest 20 daily journals
+    # Embed latest 20 daily journals + weekly reports + active gen's verified trade history
     journals_meta = sb.list_journals()[:20]
     journal_contents = {j["date"]: sb.read_journal(j["date"]) for j in journals_meta}
+    weekly_meta = sb.list_weekly_reports()[:12]
+    weekly_contents = {w["id"]: sb.read_weekly_report(w["id"]) for w in weekly_meta}
+
+    evo_trades_history = sb.load_evo_trades_history()
+    if (not evo_trades_history or int(evo_trades_history.get("gen_id", -1)) != int(log.get("active_gen", 0))) and os.path.isfile(be.HIST_CACHE_PATH):
+        try:
+            evo_trades_history = be.export_evo_trades_history(gen_id=log.get("active_gen", 0), strat=strat)
+        except Exception as e:
+            print(f"[CloudAutonomy] Warning: export_evo_trades_history skipped: {e}")
 
     # Pre-score top 10 radar/held stocks so Tab 2 K-line & 5-factor radar work seamlessly on static Pages!
     pre_syms = []
@@ -689,6 +698,8 @@ def export_cloud_site() -> str:
                 "live_positions": live_pos,
             },
             "journals": journals_meta,
+            "weekly_reports": weekly_meta,
+            "evo_trades_history": evo_trades_history,
             "graduation_readiness": sb.compute_graduation_readiness(portfolio),
             "knowledge_base": sb.load_knowledge_base(),
             "llm_status": llm_status,
@@ -696,6 +707,7 @@ def export_cloud_site() -> str:
         },
         "gen_prompts": gen_prompts,
         "journal_contents": journal_contents,
+        "weekly_contents": weekly_contents,
         "stock_snapshots": stock_snapshots,
         "default_prompt": default_prompt,
     }
