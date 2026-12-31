@@ -1,20 +1,27 @@
 {
-  "updated_at": "2026-12-31 15:12:41 CST",
-  "phase": "afternoon_1435",
+  "updated_at": "2026-12-31 16:34:19 CST",
+  "phase": "review_1520",
   "chain_label": "Gemini(免费优先) → DeepSeek → 量化遗传兜底",
-  "last_used": "DeepSeek (deepseek-flash) [Gemini额度耗尽/异常→已自动切换]",
+  "last_used": "Gemini (gemini-3.5-flash-lite) [免费优先直连]",
   "fallback_triggered": false,
-  "last_attempts": [],
+  "last_attempts": [
+    {
+      "provider": "Gemini",
+      "model": "gemini-3.5-flash-lite",
+      "status": "OK",
+      "time": "2026-12-31 16:34:19 CST"
+    }
+  ],
   "deepseek_balance": {
     "ok": true,
     "is_available": true,
     "currency": "CNY",
     "symbol": "¥",
-    "total_balance": 4.7,
+    "total_balance": 14.62,
     "granted_balance": 0.0,
-    "topped_up_balance": 4.7,
+    "topped_up_balance": 14.62,
     "low_balance": false,
-    "checked_at": "2026-12-30 16:21:11 CST"
+    "checked_at": "2026-12-31 16:34:16 CST"
   },
   "billing_alerts": [],
   "tushare_status": {

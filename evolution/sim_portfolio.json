@@ -2,7 +2,7 @@
   "initial_cash": 100000.0,
   "cash": 100000.0,
   "start_date": "2026-12-25",
-  "updated_at": "2026-12-31 15:12:41",
+  "updated_at": "2026-12-31 16:21:34",
   "hs300_base_price": 3902.84,
   "positions": [],
   "trades": [],
@@ -61,9 +61,30 @@
           "price": 20.62
         }
       ],
-      "evaluated": false,
-      "verdict": null,
-      "detail": null
+      "evaluated": true,
+      "verdict": "AVOIDED_DROP",
+      "detail": "空仓避险成功！沪深300 +0.89%，跳过标的均值 -0.92%（约规避亏损 ¥322）",
+      "evaluated_on": "2026-12-31",
+      "hs300_chg_pct": 0.89,
+      "cand_results": [
+        {
+          "name": "恩捷股份",
+          "code": "002812",
+          "chg_pct": 0.21
+        },
+        {
+          "name": "招商银行",
+          "code": "600036",
+          "chg_pct": -0.97
+        },
+        {
+          "name": "兴业银行",
+          "code": "601166",
+          "chg_pct": -1.99
+        }
+      ],
+      "avg_cand_chg_pct": -0.92,
+      "opp_yuan": -322.0
     },
     {
       "date": "2026-12-25",
@@ -137,6 +158,17 @@
       "hs300_cum_pct": 1.22,
       "active_gen": 9,
       "action_summary": "空仓避险"
+    },
+    {
+      "date": "2026-12-31",
+      "equity": 100000.0,
+      "cash": 100000.0,
+      "holdings_val": 0.0,
+      "cum_return_pct": 0.0,
+      "hs300_price": 3985.8,
+      "hs300_cum_pct": 2.13,
+      "active_gen": 12,
+      "action_summary": "空仓避险"
     }
   ],
   "stats": {
@@ -152,9 +184,9 @@
     "max_drawdown_pct": 0.0,
     "peak_equity": 100000.0,
     "cash_days": 3,
-    "avoided_drop_hits": 0,
+    "avoided_drop_hits": 1,
     "missed_rally_hits": 1,
-    "avoided_loss_yuan": 0,
+    "avoided_loss_yuan": 322.0,
     "missed_gain_yuan": 0.0
   }
 }
