@@ -1555,6 +1555,28 @@ function bindEvents() {
   });
 
   // Autonomous Evolution Tab events
+  if (APP.isCloudStatic && $("syncCloudEvoBtn")) {
+    $("syncCloudEvoBtn").style.display = "none";
+  }
+  $("syncCloudEvoBtn")?.addEventListener("click", async () => {
+    const btn = $("syncCloudEvoBtn");
+    btn.disabled = true;
+    btn.textContent = "☁️ 正在拉取云端最新状态...";
+    try {
+      const res = await apiPost("/api/sync-cloud", {});
+      if (res.ok) {
+        await loadAutoEvolution(true);
+        showToast(`☁️ 云端同步完成！本地已更新至最新 Gen ${res.active_gen}（共 ${res.synced_count} 个文件）`);
+      } else {
+        showToast("部分文件同步异常: " + (res.errors || []).slice(0, 2).join("; "));
+      }
+    } catch (err) {
+      showToast("同步失败: " + err.message);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "☁️ 从云端同步最新状态";
+    }
+  });
   $("refreshAutoEvoBtn")?.addEventListener("click", () => loadAutoEvolution(false));
   $("journalSelect")?.addEventListener("change", (e) => loadJournalContent(e.target.value));
   document.querySelectorAll("#genViewTabs .sub-tab").forEach((btn) => {
@@ -1775,6 +1797,26 @@ function renderAutoEvoTab(data) {
 
   $("evoStorageRoot").textContent = data.storage_root || "E:\\A-Share-Alpha-OS\\evolution";
   renderBillingAlerts(data.llm_status || APP.cloudSnap?.llm_status || null);
+
+  // Render Live Graduation Readiness Scorecard (P2)
+  const gradBox = $("graduationBar");
+  const grad = data.graduation_readiness;
+  if (gradBox && grad && grad.checks) {
+    gradBox.style.display = "block";
+    const avY = Number(st.avoided_loss_yuan || 0);
+    const msY = Number(st.missed_gain_yuan || 0);
+    gradBox.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+        <span style="font-weight:700;font-size:13px;">🎓 上真钱实盘毕业评估：${grad.verdict}</span>
+        <span class="mono" style="font-size:12px;color:var(--text-secondary);">空仓规避约 <b class="down">¥${fmtNum(avY, 0)}</b> ｜ 踏空错失约 <b class="up">¥${fmtNum(msY, 0)}</b></span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px;">
+        ${grad.checks.map((c) => `<span class="pill ${c.passed ? "pill-up" : ""}" style="font-size:11px;">${c.passed ? "✅" : "⏳"} ${c.label}：<b>${c.current}</b></span>`).join("")}
+      </div>
+    `;
+  } else if (gradBox) {
+    gradBox.style.display = "none";
+  }
 
   const hsLivePct = sp.equity_curve?.length ? sp.equity_curve[sp.equity_curve.length - 1].hs300_cum_pct : 0;
   $("autoEvoKpiStrip").innerHTML = `

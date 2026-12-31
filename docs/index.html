@@ -483,12 +483,18 @@
 
       <!-- Storage Path & Status Bar -->
       <div class="alert-chip alert-info mt-12" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
-        <span>💾 <b>全部持久化数据已锚定至 E 盘：</b><span id="evoStorageRoot" class="mono">E:\A-Share-Alpha-OS\evolution</span> ｜ 每日三时段自主运行：09:40 盯盘 / 14:35 尾盘决策 / 15:20 复盘重写提示词（自由无限制进化）</span>
-        <button id="refreshAutoEvoBtn" class="btn btn-sm btn-primary">↻ 刷新自主模拟与进化树</button>
+        <span>💾 <b>全部持久化数据已锚定至 E 盘：</b><span id="evoStorageRoot" class="mono">E:\A-Share-Alpha-OS\evolution</span> ｜ 全时段云端自主运行：09:40 早盘 / 10:30·13:30 盘中风控 / 14:10 尾盘决策 / 15:20 收盘双擎自进化</span>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button id="syncCloudEvoBtn" class="btn btn-sm btn-gold">☁️ 从云端同步最新状态</button>
+          <button id="refreshAutoEvoBtn" class="btn btn-sm btn-primary">↻ 刷新自主模拟与进化树</button>
+        </div>
       </div>
 
       <!-- AI Brain Routing & Balance Monitor Bar -->
       <div id="llmStatusBar" class="alert-chip alert-ok mt-12" style="display:none;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;"></div>
+
+      <!-- Live-Trading Graduation Readiness Scorecard (P2) -->
+      <div id="graduationBar" class="card mt-12" style="display:none;padding:12px 14px;"></div>
 
       <!-- Dual Charts: 6-Month Pre-Evolution vs Live ¥100k Equity -->
       <div class="grid-2 mt-16">
