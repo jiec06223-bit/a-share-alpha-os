@@ -24,6 +24,7 @@ from typing import Any, Dict, List, Optional, Set
 import requests
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DISK_CACHE_PATH = os.path.join(BASE_DIR, "data", "tushare_cache.json")
 TUSHARE_URL = "http://api.tushare.pro"
 CST = dt.timezone(dt.timedelta(hours=8))
 
@@ -168,19 +169,60 @@ def _recent_trade_dates(lookback: int = 8, settled_only: bool = False) -> List[s
     return out
 
 
+def _load_disk_cache(slot: str, today_key: str) -> Optional[Any]:
+    if not os.path.isfile(DISK_CACHE_PATH):
+        return None
+    try:
+        import json
+        with open(DISK_CACHE_PATH, "r", encoding="utf-8") as f:
+            d = json.load(f)
+        rec = d.get(slot)
+        if isinstance(rec, dict) and rec.get("date") == today_key and rec.get("data"):
+            return rec["data"]
+    except Exception:
+        pass
+    return None
+
+
+def _save_disk_cache(slot: str, today_key: str, data: Any) -> None:
+    if not data:
+        return
+    try:
+        import json
+        os.makedirs(os.path.dirname(DISK_CACHE_PATH), exist_ok=True)
+        d = {}
+        if os.path.isfile(DISK_CACHE_PATH):
+            try:
+                with open(DISK_CACHE_PATH, "r", encoding="utf-8") as f:
+                    d = json.load(f)
+            except Exception:
+                d = {}
+        d[slot] = {"date": today_key, "data": data}
+        with open(DISK_CACHE_PATH, "w", encoding="utf-8") as f:
+            json.dump(d, f, ensure_ascii=False, separators=(",", ":"))
+    except Exception:
+        pass
+
+
 # ---------------------------------------------------------------------------
 # 1. Market-Wide Batch Caches (1 single API call covers ALL 5,500 A-shares!)
 # ---------------------------------------------------------------------------
 
 def get_daily_basic_map() -> Dict[str, Dict[str, Any]]:
     """
-    Fetch latest full-market daily_basic in ONE call:
-    dv_ttm (exact dividend yield %), turnover_rate_f (free-float turnover %), pe_ttm, pb, circ_mv (万元).
+    Fetch latest full-market daily_basic in ONE call and persist daily to data/tushare_cache.json
+    so free/basic 1-call/hour Tushare tiers NEVER hit hourly rate limits across multiple runs!
     """
     if not has_token():
         return {}
 
     def _load():
+        today_key = _now_cst().strftime("%Y-%m-%d")
+        disk_hit = _load_disk_cache("daily_basic", today_key)
+        if isinstance(disk_hit, dict) and len(disk_hit) >= 500:
+            with _LOCK:
+                _UNLOCKED_APIS.add("daily_basic")
+            return disk_hit
         for td in _recent_trade_dates(5, settled_only=True):
             rows = _call_tushare(
                 "daily_basic",
@@ -202,8 +244,8 @@ def get_daily_basic_map() -> Dict[str, Dict[str, Any]]:
                         "pb": round(float(x.get("pb") or 0.0), 2),
                         "circ_mv_yi": round(float(x.get("circ_mv") or 0.0) / 10000.0, 2),
                     }
+                _save_disk_cache("daily_basic", today_key, mp)
                 return mp
-            # Stop after 1 attempt if rate-limited or denied, never burn quota in a loop
             break
         return {}
 
@@ -213,12 +255,18 @@ def get_daily_basic_map() -> Dict[str, Dict[str, Any]]:
 def get_upcoming_float_unlock_map(horizon_days: int = 35) -> Dict[str, List[Dict[str, Any]]]:
     """
     Fetch ALL upcoming restricted-share lockup expirations (限售股解禁) across the entire market
-    for the next 35 days in ONE call! Flags looming supply bombs before price crashes.
+    for the next 35 days in ONE call and cache daily to disk!
     """
     if not has_token():
         return {}
 
     def _load():
+        today_key = _now_cst().strftime("%Y-%m-%d")
+        disk_hit = _load_disk_cache("share_float", today_key)
+        if isinstance(disk_hit, dict):
+            with _LOCK:
+                _UNLOCKED_APIS.add("share_float")
+            return disk_hit
         now = _now_cst()
         start_d = now.strftime("%Y%m%d")
         end_d = (now + dt.timedelta(days=horizon_days)).strftime("%Y%m%d")
@@ -239,6 +287,8 @@ def get_upcoming_float_unlock_map(horizon_days: int = 35) -> Dict[str, List[Dict
                 "float_ratio_pct": round(ratio, 2),
                 "share_type": str(x.get("share_type") or "限售股"),
             })
+        if mp:
+            _save_disk_cache("share_float", today_key, mp)
         return mp
 
     return _cached("ts:share_float_map", ttl=7200.0, fn=_load)
