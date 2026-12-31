@@ -41,6 +41,7 @@ import prompt_builder as pb
 import server as srv
 import sim_broker as sb
 import state_store as ss
+import tushare_client as tsc
 import wechat_notifier as wn
 
 DOCS_DIR = os.path.join(BASE_DIR, "docs")
@@ -94,6 +95,7 @@ def save_llm_status_and_alert(phase_label: str, ds_balance: Optional[Dict[str, A
         "last_attempts": rep.get("attempts") or [],
         "deepseek_balance": bal_obj,
         "billing_alerts": alerts,
+        "tushare_status": tsc.probe_capabilities(),
         "wechat_channels": wn.configured_channels(),
     }
     os.makedirs(sb.EVO_DIR, exist_ok=True)
@@ -649,6 +651,9 @@ def export_cloud_site() -> str:
 
     llm_ok, engine_label = lc.has_llm_key()
     llm_status = load_llm_status()
+    ts_status = tsc.probe_capabilities()
+    llm_status["tushare_status"] = ts_status
+    print(f"[CloudAutonomy] Tushare Pro status: {ts_status.get('summary')}")
     default_prompt = pb.build_dynamic_prompt("scan_now", ov["state"], ov)
 
     snapshot = {
@@ -658,6 +663,7 @@ def export_cloud_site() -> str:
         "engine_label": engine_label,
         "llm_enabled": llm_ok,
         "llm_status": llm_status,
+        "tushare_status": ts_status,
         "wechat_channels": wn.configured_channels(),
         "overview": ov,
         "funnel_response": {
