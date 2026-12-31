@@ -19,8 +19,10 @@ ACTIVE_STRATEGY_PATH = os.path.join(EVO_DIR, "active_strategy.json")
 SIM_PORTFOLIO_PATH = os.path.join(EVO_DIR, "sim_portfolio.json")
 EVO_LOG_PATH = os.path.join(EVO_DIR, "evolution_log.json")
 KNOWLEDGE_BASE_PATH = os.path.join(EVO_DIR, "knowledge_base.json")
+EVO_TRADES_HISTORY_PATH = os.path.join(EVO_DIR, "evo_trades_history.json")
 PROMPT_HIST_DIR = os.path.join(EVO_DIR, "prompt_history")
 JOURNALS_DIR = os.path.join(EVO_DIR, "daily_journals")
+WEEKLY_DIR = os.path.join(EVO_DIR, "weekly_reports")
 
 _LOCK = threading.Lock()
 
@@ -903,6 +905,29 @@ def read_journal(date_str: str) -> str:
         return ""
     with open(path, "r", encoding="utf-8") as f:
         return f.read()
+
+
+def list_weekly_reports() -> List[Dict[str, Any]]:
+    os.makedirs(WEEKLY_DIR, exist_ok=True)
+    out = []
+    for fn in sorted(os.listdir(WEEKLY_DIR), reverse=True):
+        if fn.endswith(".md"):
+            full = os.path.join(WEEKLY_DIR, fn)
+            out.append({"id": fn[:-3], "filename": fn, "size_bytes": os.path.getsize(full)})
+    return out
+
+
+def read_weekly_report(report_id: str) -> str:
+    safe = os.path.basename(report_id).replace(".md", "")
+    path = os.path.join(WEEKLY_DIR, f"{safe}.md")
+    if not os.path.isfile(path):
+        return ""
+    with open(path, "r", encoding="utf-8") as f:
+        return f.read()
+
+
+def load_evo_trades_history() -> Optional[Dict[str, Any]]:
+    return _read_json(EVO_TRADES_HISTORY_PATH, None)
 
 
 # ---------------------------------------------------------------------------
