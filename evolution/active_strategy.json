@@ -1,7 +1,7 @@
 {
-  "active_gen": 11,
-  "updated_at": "2026-12-31 10:14:42",
-  "style_name": "低波机构稳健高盈亏(ATR≤2.6%/16日)",
+  "active_gen": 12,
+  "updated_at": "2026-12-31 10:46:37",
+  "style_name": "主板低波双擎跨牛熊复利(3×33%/ATR≤2.6%/同业互斥)",
   "max_positions": 3,
   "single_pos_pct": 32,
   "stop_loss_pct": 5.5,
@@ -10,12 +10,12 @@
   "trailing_dd_pct": 3.0,
   "max_hold_days": 16,
   "market_filter": "adaptive_all_weather",
-  "entry_mode": "low_vol_steady",
-  "max_bias5": 2.0,
+  "entry_mode": "hybrid",
+  "max_bias5": 3.5,
   "min_vol_ratio": 0.5,
   "min_mom20": 0.0,
   "rsi_max": 65,
-  "score_threshold": 65,
+  "score_threshold": 61,
   "exit_on_mkt_break": false,
   "weights": {
     "macro": 0.22,
@@ -30,5 +30,6 @@
   "rs_vs_hs300_min": -99.0,
   "require_ma20_rising": false,
   "max_atr_pct": 2.6,
-  "bear_pos_scale": 0.8
+  "bear_pos_scale": 0.8,
+  "sector_mutex": true
 }
