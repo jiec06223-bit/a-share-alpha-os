@@ -57,6 +57,8 @@ def analyze_macro_and_sentiment(
     broken_lu = int(breadth_data.get("broken_limit_up", 0) or 0)
     ylb_chg = float(breadth_data.get("yesterday_lianban_chg", 0.0) or 0.0)
     relay_health = str(breadth_data.get("relay_health") or "短线接力分化")
+    hk_hsi_chg = float(indices_data.get("hk_hsi_chg", 0.0) or 0.0)
+    hk_tech_chg = float(indices_data.get("hk_tech_chg", 0.0) or 0.0)
 
     # Aggregate visible top sector inflow vs outflow to gauge institutional money direction
     in_sum = sum(x.get("net_yi", 0.0) for x in sectors_data.get("sector_inflows", [])[:10])
@@ -87,6 +89,10 @@ def analyze_macro_and_sentiment(
         s_relay_adj -= 6.0
     elif ylb_chg >= 2.0:
         s_relay_adj += 4.0
+    if hk_tech_chg <= -2.8:
+        s_relay_adj -= 3.5
+    elif hk_tech_chg >= 2.5:
+        s_relay_adj += 2.5
     temp = round(_clamp(5, 98, s_breadth + s_median + s_limit + s_liq + s_tail + s_relay_adj), 1)
 
     # 7-Stage Sentiment Phase
@@ -197,6 +203,8 @@ def analyze_macro_and_sentiment(
         "broken_limit_up": broken_lu,
         "yesterday_lianban_chg": ylb_chg,
         "relay_health": relay_health,
+        "hk_hsi_chg": hk_hsi_chg,
+        "hk_tech_chg": hk_tech_chg,
         "main_themes": main_themes,
         "net_sector_flow_yi": net_sector_flow_yi,
         "sh_chg": sh_chg,
@@ -271,6 +279,10 @@ def evaluate_market_gate(
         yellow_flags.append(f"昨日连板指数大跌 {ylb_chg:+.2f}%（接力亏钱效应爆发），短线高位切忌接力")
     elif ylb_chg >= 1.5 and broken_rate <= 28.0:
         pass_checks.append(f"短线接力健康（昨日连板 {ylb_chg:+.2f}% · 炸板率 {broken_rate}%）")
+
+    hk_tech_chg = float(macro_ctx.get("hk_tech_chg", 0.0) or 0.0)
+    if hk_tech_chg <= -2.8:
+        yellow_flags.append(f"港股恒生科技盘中大跌 {hk_tech_chg:+.2f}%（外资风险偏好骤降），尾盘忌追高成长股")
 
     # 4. Liquidity & Main-Force Flow Check
     if sh_chg <= -1.0 and vol_ratio < 0.88:
@@ -529,6 +541,7 @@ def score_stock(
     kl = stock_bundle["kline"]
     mf = stock_bundle.get("moneyflow")
     ev = stock_bundle.get("events") or {}
+    m5_prof = stock_bundle.get("intraday_m5") or {}
     tech = compute_technicals(kl, q)
     cfg = account_config or {"capital_wan": 10.0, "max_risk_per_trade_pct": 2.0, "single_pos_cap_pct": 35.0}
     gate = market_gate or {
@@ -701,6 +714,16 @@ def score_stock(
         elif m_yi <= -0.8:
             s_flow -= 5
             flow_notes.append(f"融资盘撤离 ({msig.get('date','')} 净卖出 {m_yi:.2f}亿)")
+    # Intraday VWAP & 5-minute afternoon承接 verification
+    vwap_val = float(q.get("vwap") or 0.0)
+    vwap_gap = float(q.get("vwap_gap_pct") or 0.0)
+    if vwap_val > 0:
+        if vwap_gap >= 0.15 and not m5_prof.get("intraday_trap"):
+            s_flow += 6
+            flow_notes.append(f"站稳分时均价线之上 (VWAP {vwap_val:.2f}, +{vwap_gap:.2f}%)，日内承接有力")
+        elif vwap_gap <= -0.8:
+            s_flow -= 8
+            flow_notes.append(f"被压制在分时均价线下方 (VWAP {vwap_val:.2f}, {vwap_gap:+.2f}%)，日内买盘偏弱")
     s_flow = round(_clamp(10, 98, s_flow), 1)
 
     # -------- Factor 5: Swing Tech & Chip Safety (S_tech) --------
@@ -742,9 +765,23 @@ def score_stock(
     # -------- Small-Capital Steady Minefield Scanner (P_mine) --------
     mines: List[Dict[str, Any]] = []
     p_mine = 0.0
-    if "ST" in name.upper():
-        mines.append({"severity": "一票否决", "penalty": 35, "msg": "ST/*ST 合规与退市雷，小资金严禁触碰"})
+    if "ST" in name.upper() or "退" in name:
+        mines.append({"severity": "一票否决", "penalty": 35, "msg": "ST/*ST/退市风险雷，小资金严禁触碰"})
         p_mine += 35
+    if bool(cfg.get("main_board_only", True)) and not md.is_tradable_main_board(sym, name):
+        mines.append({
+            "severity": "一票否决",
+            "penalty": 40,
+            "msg": f"账户仅限沪深主板(60/00)，未开通创业板/科创板/北交所权限 ({sym})，实盘不可买",
+        })
+        p_mine += 40
+    if m5_prof.get("intraday_trap") or (float(q.get("vwap") or 0) > 0 and float(q.get("vwap_gap_pct") or 0) <= -1.2 and tech["upper_shadow_pct"] >= 2.5):
+        mines.append({
+            "severity": "诱多预警",
+            "penalty": 15,
+            "msg": f"盘中冲高回落破分时均价线 (VWAP偏离 {q.get('vwap_gap_pct', 0):+.2f}%, 午后斜率 {m5_prof.get('pm_slope_pct', 0):+.2f}%)，防量化一日游派发",
+        })
+        p_mine += 15
     if tech["pct_10d"] >= 80 or tech["pct_30d"] >= 160:
         mines.append({
             "severity": "高危禁追",
@@ -752,14 +789,23 @@ def score_stock(
             "msg": f"逼近交易所严重异动红线 (10日 {tech['pct_10d']:+.1f}% / 30日 {tech['pct_30d']:+.1f}%)",
         })
         p_mine += 20
-    cur_month = dt.datetime.now().month
-    if cur_month in (1, 4, 8, 10) and pe <= 0:
+    now_dt = md.now_cst()
+    cur_month, cur_day = now_dt.month, now_dt.day
+    is_jan_preannounce = (cur_month == 1 and cur_day >= 8) or (cur_month == 12 and cur_day >= 28)
+    if is_jan_preannounce and (pe <= 0 or pe >= 135):
+        mines.append({
+            "severity": "一票否决",
+            "penalty": 30,
+            "msg": f"跨年/1月年报业绩预告暴雷高发期，严禁触碰亏损或极高估值股 (PE={pe:.1f}) 防一字跌停",
+        })
+        p_mine += 30
+    elif cur_month in (1, 4, 8, 10) and pe <= 0:
         mines.append({
             "severity": "高危排雷",
-            "penalty": 16,
-            "msg": f"{cur_month}月业绩雷窗口期且标的PE为负，防业绩爆雷",
+            "penalty": 18,
+            "msg": f"{cur_month}月财报窗口期且标的PE为负，防业绩爆雷",
         })
-        p_mine += 16
+        p_mine += 18
     if amt_yi < 3.0:
         mines.append({
             "severity": "流动性雷",
@@ -990,9 +1036,9 @@ def run_daily_swing_funnel(
     candidates: List[str] = []
 
     def _add(sym: str, name: str = ""):
-        if not sym or sym in seen or "ST" in name.upper():
+        if not sym or sym in seen:
             return
-        if sym.startswith(("sh6", "sz0", "sz3", "sh68")):
+        if md.is_tradable_main_board(sym, name):
             seen.add(sym)
             candidates.append(sym)
 
