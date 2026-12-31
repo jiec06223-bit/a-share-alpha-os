@@ -4,19 +4,23 @@ on:
   schedule:
     # 北京时间 (UTC+8) 周一至周五 09:40 — 早盘 T+1 持仓止盈止损盯盘
     - cron: '40 1 * * 1-5'
-    # 北京时间 (UTC+8) 周一至周五 14:35 — 尾盘实盘买/卖/空仓模拟下单 + 微信播报
-    - cron: '35 6 * * 1-5'
-    # 北京时间 (UTC+8) 周一至周五 15:20 — 收盘净值结算 + 双擎复盘自动进化策略与提示词 + 微信日报
+    # 北京时间 (UTC+8) 周一至周五 10:30 — 早盘盘中轻量化止损/保本/移动止盈盯盘（空仓1秒退出）
+    - cron: '30 2 * * 1-5'
+    # 北京时间 (UTC+8) 周一至周五 13:30 — 午盘盘中轻量化止损/保本/移动止盈盯盘（空仓1秒退出）
+    - cron: '30 5 * * 1-5'
+    # 北京时间 (UTC+8) 周一至周五 14:10 — 提前25分钟排期以对冲 GitHub 免费 cron 延迟，确保稳稳落在 14:25~14:45 尾盘黄金下单窗
+    - cron: '10 6 * * 1-5'
+    # 北京时间 (UTC+8) 周一至周五 15:20 — 收盘净值结算 + 自动回滚检查 + 114股双擎复盘自进化 + 周五周报
     - cron: '20 7 * * 1-5'
 
-  # 首次推送代码或修改前端样式时自动刷新在线网页看板
+  # 推送前端或工作流更新时自动刷新在线网页看板
   push:
     branches: [ main ]
     paths:
       - 'static/**'
       - '.github/workflows/autonomous_trader.yml'
 
-  # 支持随时在 GitHub 网页手动一键触发测试
+  # 支持随时在 GitHub 网页或本地/Cloudflare Worker 精准一键触发
   workflow_dispatch:
     inputs:
       phase:
@@ -27,6 +31,7 @@ on:
         options:
           - review_1520
           - afternoon_1435
+          - intraday_guard
           - morning_0940
           - export_only
           - auto
@@ -54,10 +59,17 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout latest main branch
         uses: actions/checkout@v4
         with:
+          ref: main
           fetch-depth: 0
+
+      - name: Ensure latest origin/main before running (prevents queued SHA drift)
+        run: |
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -69,9 +81,9 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: Run Autonomous Trading, Dual-Engine Self-Evolution & Export Cloud Site
+        id: run_autonomy
         env:
           TZ: Asia/Shanghai
-          # 大模型 API Key（按优先级自动切换：Gemini免费额度优先 → DeepSeek余额兜底 → 纯量化遗传保底！）
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
@@ -81,7 +93,6 @@ jobs:
           LLM_API_KEY: ${{ secrets.LLM_API_KEY }}
           LLM_BASE_URL: ${{ secrets.LLM_BASE_URL }}
           LLM_MODEL: ${{ secrets.LLM_MODEL }}
-          # 微信实时推送（任配其一即可推送到手机微信）
           PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
           SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
           WECHAT_WORK_WEBHOOK: ${{ secrets.WECHAT_WORK_WEBHOOK }}
@@ -100,38 +111,64 @@ jobs:
           else
             case "${{ github.event.schedule }}" in
               "40 1 * * 1-5") PHASE="morning_0940" ;;
-              "35 6 * * 1-5") PHASE="afternoon_1435" ;;
+              "30 2 * * 1-5"|"30 5 * * 1-5") PHASE="intraday_guard" ;;
+              "10 6 * * 1-5"|"35 6 * * 1-5") PHASE="afternoon_1435" ;;
               "20 7 * * 1-5") PHASE="review_1520" ;;
               *) PHASE="auto" ;;
             esac
             FORCE_FLAG=""
           fi
 
+          echo "phase=$PHASE" >> "$GITHUB_OUTPUT"
           echo ">>> Executing Cloud Autonomy Phase: $PHASE $FORCE_FLAG"
           python cloud_autonomy.py --phase "$PHASE" $FORCE_FLAG
 
-      - name: Commit Evolved Prompts, Strategy Genome, Ledger & Snapshot to Git
+      - name: Commit Evolved Prompts, Strategy Genome, Ledger & Snapshot to Git (Conflict-Safe)
+        id: git_sync
         run: |
           git config user.name "A-Share Alpha OS Bot"
           git config user.email "alpha-os-bot@users.noreply.github.com"
           git add evolution/ data/ docs/
           if git diff --staged --quiet; then
             echo "No state changes to commit."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
           else
             TS=$(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M CST')
             git commit -m "🧬 Auto-Evolve & Sync ($TS) [skip ci]"
-            git pull --rebase --autostash origin main
-            git push origin main
+            PUSHED=false
+            for i in 1 2 3; do
+              if git push origin main; then
+                PUSHED=true
+                break
+              fi
+              echo "Push attempt $i failed; rebasing cleanly onto latest origin/main..."
+              git fetch origin main
+              git rebase -X theirs origin/main || (git rebase --abort && git merge -s recursive -X ours origin/main -m "Merge latest main")
+              sleep 3
+            done
+            if [ "$PUSHED" != "true" ]; then
+              echo "::error::Failed to push evolved state after 3 retries."
+              exit 1
+            fi
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup GitHub Pages
+        if: steps.run_autonomy.outputs.phase != 'intraday_guard' || steps.git_sync.outputs.changed == 'true'
         uses: actions/configure-pages@v5
 
       - name: Upload Static Cloud Dashboard Artifact (./docs)
+        if: steps.run_autonomy.outputs.phase != 'intraday_guard' || steps.git_sync.outputs.changed == 'true'
         uses: actions/upload-pages-artifact@v3
         with:
           path: './docs'
 
-      - name: Deploy Live Dashboard to GitHub Pages
+      - name: Deploy Live Dashboard to GitHub Pages (Attempt 1)
         id: deployment
+        if: steps.run_autonomy.outputs.phase != 'intraday_guard' || steps.git_sync.outputs.changed == 'true'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+
+      - name: Retry Deploy Live Dashboard to GitHub Pages (Attempt 2 on transient 502)
+        if: steps.deployment.outcome == 'failure'
         uses: actions/deploy-pages@v4
