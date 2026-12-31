@@ -244,14 +244,27 @@ class AlphaRequestHandler(BaseHTTPRequestHandler):
                         shares = int(pos.get("shares", 0))
                         mv = round(cur_p * shares, 2)
                         holdings_val += mv
+                        sellable_sh = sb.get_sellable_shares(pos, today_str)
+                        cond_ord = sb.build_conditional_orders(
+                            symbol=pos["symbol"], code=pos["code"], name=pos["name"],
+                            entry_or_cost=avg_cost, current_price=cur_p,
+                            stop_loss=float(pos.get("stop_loss") or avg_cost * 0.945),
+                            target_price=float(pos.get("target_price") or avg_cost * 1.18),
+                            peak_price=float(pos.get("peak_price") or cur_p),
+                            breakeven_trig_pct=float(strat.get("breakeven_trigger_pct", 4.0) or 4.0),
+                            trailing_trig_pct=float(strat.get("trailing_trigger_pct", 7.0) or 7.0),
+                            trailing_dd_pct=float(strat.get("trailing_dd_pct", 3.2) or 3.2),
+                            shares=shares, sellable_shares=sellable_sh,
+                        )
                         live_pos.append({
                             **pos,
                             "current_price": cur_p,
                             "day_change_pct": float(q.get("change_pct", 0.0)),
                             "market_value": mv,
-                            "sellable_shares": sb.get_sellable_shares(pos, today_str),
+                            "sellable_shares": sellable_sh,
                             "pnl_pct": round((cur_p - avg_cost) / max(0.01, avg_cost) * 100.0, 2),
                             "pnl_yuan": round((cur_p - avg_cost) * shares, 2),
+                            "conditional_orders": cond_ord,
                         })
                 total_eq = round(float(portfolio["cash"]) + holdings_val, 2)
                 gens_compact = [
@@ -287,6 +300,7 @@ class AlphaRequestHandler(BaseHTTPRequestHandler):
                     },
                     "journals": sb.list_journals(),
                     "graduation_readiness": sb.compute_graduation_readiness(portfolio),
+                    "knowledge_base": sb.load_knowledge_base(),
                     "llm_status": (
                         json.load(open(os.path.join(sb.EVO_DIR, "llm_status.json"), "r", encoding="utf-8"))
                         if os.path.isfile(os.path.join(sb.EVO_DIR, "llm_status.json"))
