@@ -426,11 +426,79 @@ def _binary_search_threshold(total: int, threshold: float, strict_gt: bool = Tru
     return lo
 
 
+def _fetch_short_term_microstructure(top_list: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Compute exact real-time A-share short-term relay & emotion microstructure:
+    - sealed_limit_up / broken_limit_up / broken_limit_rate (炸板率) via 1 batch Tencent quote call
+    - yesterday_lianban_chg (昨日连板指数实时溢价率 via pt02031398)
+    - relay_health label
+    """
+    # Collect up to 95 non-ST top gainers (plus pt02031398) in one fast HTTP call
+    check_syms = []
+    for x in top_list[:110]:
+        sym = str(x.get("code", ""))
+        name = str(x.get("name", ""))
+        if not sym or "ST" in name.upper():
+            continue
+        if _to_float(x.get("zdf")) < 3.0 and len(check_syms) >= 60:
+            break
+        check_syms.append(sym)
+        if len(check_syms) >= 90:
+            break
+
+    query_syms = check_syms + ["pt02031398"]
+    sealed = 0
+    broken = 0
+    ylb_chg = 0.0
+    try:
+        # Tencent supports up to ~100 symbols per request cleanly
+        qmap = fetch_tencent_quotes(query_syms)
+        pt_q = qmap.get("pt02031398")
+        if pt_q:
+            ylb_chg = round(float(pt_q.get("change_pct", 0.0)), 2)
+        for sym in check_syms:
+            q = qmap.get(sym)
+            if not q:
+                continue
+            lu_p = float(q.get("limit_up") or 0.0)
+            hi_p = float(q.get("high") or 0.0)
+            cur_p = float(q.get("price") or 0.0)
+            if lu_p <= 0 or cur_p <= 0:
+                continue
+            eps = max(0.01, lu_p * 0.0012)
+            if cur_p >= lu_p - eps:
+                sealed += 1
+            elif hi_p >= lu_p - eps:
+                broken += 1
+    except Exception:
+        pass
+
+    touched = sealed + broken
+    broken_rate = round(broken / touched * 100.0, 1) if touched > 0 else 0.0
+    if ylb_chg <= -3.0 or (broken_rate >= 45.0 and touched >= 12):
+        relay_health = "接力核按钮/高炸板风险"
+    elif ylb_chg >= 2.0 and broken_rate <= 28.0:
+        relay_health = "连板接力强赚钱效应"
+    elif ylb_chg >= 0.3 and broken_rate <= 36.0:
+        relay_health = "接力温和偏暖"
+    else:
+        relay_health = "短线接力分化"
+
+    return {
+        "sealed_limit_up": sealed,
+        "broken_limit_up": broken,
+        "broken_limit_rate": broken_rate,
+        "yesterday_lianban_chg": ylb_chg,
+        "relay_health": relay_health,
+    }
+
+
 def get_market_breadth() -> Dict[str, Any]:
     """
     Compute real-time full-market A-share breadth across ~5,580 stocks:
     up / flat / down counts, median change %, limit-up & limit-down counts,
-    +5% / -5% counts, and top gainers / losers / turnover leaders.
+    +5% / -5% counts, exact broken-limit rate (炸板率), yesterday-lianban premium,
+    and top gainers / losers / turnover leaders.
     """
     def _load():
         with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
@@ -446,18 +514,20 @@ def get_market_breadth() -> Dict[str, Any]:
         bot_list = bot_data.get("rank_list") or []
         amt_list = amt_data.get("rank_list") or []
 
-        with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
             f_up = ex.submit(_binary_search_threshold, total, 0.0, True)
             f_nonneg = ex.submit(_binary_search_threshold, total, 0.0, False)
             f_gt5 = ex.submit(_binary_search_threshold, total, 5.0, True)
             f_lt_m5 = ex.submit(_binary_search_threshold, total, -5.0, False)
             f_mid = ex.submit(_qq_rank_page, "down", total // 2, 1, "priceRatio")
+            f_micro = ex.submit(_fetch_short_term_microstructure, top_list)
 
             up_count = f_up.result()
             nonneg_count = f_nonneg.result()
             gt5_count = f_gt5.result()
             non_lt_m5_count = f_lt_m5.result()
             mid_data = f_mid.result()
+            micro = f_micro.result()
 
         flat_count = max(0, nonneg_count - up_count)
         down_count = max(0, total - nonneg_count)
@@ -506,6 +576,11 @@ def get_market_breadth() -> Dict[str, Any]:
             "limit_up_non_st": len(non_st_lu),
             "limit_down_count": len(limit_downs),
             "limit_down_non_st": len(non_st_ld),
+            "sealed_limit_up": micro["sealed_limit_up"],
+            "broken_limit_up": micro["broken_limit_up"],
+            "broken_limit_rate": micro["broken_limit_rate"],
+            "yesterday_lianban_chg": micro["yesterday_lianban_chg"],
+            "relay_health": micro["relay_health"],
             "gt5_count": gt5_count,
             "lt_m5_count": lt_m5_count,
             "est_streak_height": min(12, est_height),
@@ -733,8 +808,114 @@ def fetch_stock_moneyflow_single(symbol: str) -> Optional[Dict[str, Any]]:
     return None
 
 
+CRITICAL_EVENT_KW = (
+    "立案调查", "证监会立案", "退市风险", "实施退市", "强制退市", "被实施ST", "被实施*ST",
+    "业绩预亏", "业绩大幅下降", "业绩预告修正", "下修业绩", "商誉减值", "停牌核查",
+    "重大违法", "债务违约", "留置", "无法表示意见", "被出具警示",
+)
+HIGH_RISK_EVENT_KW = (
+    "减持计划", "拟减持", "减持股份预披露", "大股东减持", "清仓式减持", "减持数量",
+    "限售股上市流通", "限售股解禁", "首发原股东限售股份", "解除限售",
+    "监管工作函", "关注函", "问询函", "警示函", "行政处罚", "强赎", "提前赎回",
+)
+BULL_EVENT_KW = (
+    "股份回购", "回购股份", "拟回购", "增持计划", "股东增持", "业绩预增",
+    "业绩大幅上升", "净利润同比预增", "签订重大合同", "中标", "收到定点",
+)
+
+
+def fetch_stock_announcements_and_news(symbol: str, lookback_days: int = 25) -> Dict[str, Any]:
+    """
+    Fetch recent official company announcements (Sina Bulletin) + stock-specific news
+    and margin financing signals (Tencent stock news type=2) for real event minefield scanning.
+    """
+    sym = normalize_symbol(symbol)
+    code = re.sub(r"^[a-z]+", "", sym)
+
+    def _load():
+        cutoff = (now_cst() - dt.timedelta(days=lookback_days)).strftime("%Y-%m-%d")
+        bulletins: List[Dict[str, str]] = []
+        news_items: List[Dict[str, str]] = []
+
+        def _get_sina():
+            out = []
+            try:
+                url = f"https://vip.stock.finance.sina.com.cn/corp/go.php/vCB_AllBulletin/stockid/{code}.phtml"
+                r = requests.get(url, headers=HEADERS, timeout=4.5)
+                r.encoding = "gbk"
+                for d_str, title in re.findall(r'(\d{4}-\d{2}-\d{2})\s*&nbsp;<a[^>]*>([^<]+)</a>', r.text)[:14]:
+                    if d_str >= cutoff:
+                        out.append({"date": d_str, "title": title.strip(), "source": "公告"})
+            except Exception:
+                pass
+            return out
+
+        def _get_qq():
+            out = []
+            try:
+                url = f"https://proxy.finance.qq.com/ifzqgtimg/appstock/news/info/search?symbol={sym}&page=1&n=8&type=2"
+                r = requests.get(url, headers=HEADERS, timeout=4.5).json()
+                for x in ((r.get("data") or {}).get("data") or [])[:8]:
+                    d_str = str(x.get("time", ""))[:10]
+                    title = str(x.get("title", "")).strip()
+                    if title and (not d_str or d_str >= cutoff):
+                        out.append({"date": d_str, "title": title, "source": "快讯"})
+            except Exception:
+                pass
+            return out
+
+        with concurrent.futures.ThreadPoolExecutor(max_workers=2) as ex:
+            f1 = ex.submit(_get_sina)
+            f2 = ex.submit(_get_qq)
+            bulletins = f1.result()
+            news_items = f2.result()
+
+        critical_hits: List[Dict[str, str]] = []
+        high_risk_hits: List[Dict[str, str]] = []
+        bull_hits: List[Dict[str, str]] = []
+        margin_signal: Optional[Dict[str, Any]] = None
+
+        seen_titles = set()
+        for item in bulletins + news_items:
+            t = item["title"]
+            if t in seen_titles:
+                continue
+            seen_titles.add(t)
+
+            # Margin financing signal detection (e.g., 融资净买入 / 融资净卖出)
+            if margin_signal is None and ("融资净买入" in t or "融资净卖出" in t):
+                m_amt = re.search(r"融资净(买入|卖出)([0-9.]+)(亿元|万元)", t)
+                if m_amt:
+                    direction = 1.0 if m_amt.group(1) == "买入" else -1.0
+                    val = _to_float(m_amt.group(2))
+                    yi = val if m_amt.group(3) == "亿元" else round(val / 10000.0, 3)
+                    margin_signal = {
+                        "date": item["date"],
+                        "net_yi": round(direction * yi, 3),
+                        "title": t,
+                    }
+
+            if any(k in t for k in CRITICAL_EVENT_KW):
+                critical_hits.append(item)
+            elif any(k in t for k in HIGH_RISK_EVENT_KW):
+                high_risk_hits.append(item)
+            elif any(k in t for k in BULL_EVENT_KW):
+                bull_hits.append(item)
+
+        return {
+            "bulletins": bulletins[:6],
+            "news": news_items[:6],
+            "critical_hits": critical_hits[:3],
+            "high_risk_hits": high_risk_hits[:3],
+            "bull_hits": bull_hits[:3],
+            "margin_signal": margin_signal,
+        }
+
+    return _get_cached(f"events:{sym}", ttl=300.0, fn=_load)
+
+
 def get_stock_bundle(query: str) -> Dict[str, Any]:
-    """Resolve code or name, then concurrently fetch live quote, K-line, and moneyflow."""
+    """Resolve code or name, then concurrently fetch live quote, K-line, moneyflow, and official announcements."""
     q = query.strip()
     sym = ""
     if re.match(r"^(sh|sz|bj)?\d{6}$", q.lower()):
@@ -746,13 +927,15 @@ def get_stock_bundle(query: str) -> Dict[str, Any]:
         else:
             sym = normalize_symbol(q)
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as ex:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as ex:
         f_qt = ex.submit(fetch_tencent_quotes, [sym])
         f_kl = ex.submit(fetch_kline, sym, 120)
         f_mf = ex.submit(fetch_stock_moneyflow_single, sym)
+        f_ev = ex.submit(fetch_stock_announcements_and_news, sym)
         qt_map = f_qt.result()
         kline = f_kl.result()
         moneyflow = f_mf.result()
+        events = f_ev.result()
 
     quote_data = qt_map.get(sym)
     if not quote_data:
@@ -763,4 +946,5 @@ def get_stock_bundle(query: str) -> Dict[str, Any]:
         "quote": quote_data,
         "kline": kline,
         "moneyflow": moneyflow,
+        "events": events,
     }
