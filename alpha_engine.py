@@ -52,6 +52,11 @@ def analyze_macro_and_sentiment(
     ld = breadth_data.get("limit_down_non_st", 0)
     gt5 = breadth_data.get("gt5_count", 0)
     lt_m5 = breadth_data.get("lt_m5_count", 0)
+    broken_rate = float(breadth_data.get("broken_limit_rate", 0.0) or 0.0)
+    sealed_lu = int(breadth_data.get("sealed_limit_up", lu) or 0)
+    broken_lu = int(breadth_data.get("broken_limit_up", 0) or 0)
+    ylb_chg = float(breadth_data.get("yesterday_lianban_chg", 0.0) or 0.0)
+    relay_health = str(breadth_data.get("relay_health") or "短线接力分化")
 
     # Aggregate visible top sector inflow vs outflow to gauge institutional money direction
     in_sum = sum(x.get("net_yi", 0.0) for x in sectors_data.get("sector_inflows", [])[:10])
@@ -64,13 +69,25 @@ def analyze_macro_and_sentiment(
         if e.get("vol_ratio", 0.0) >= 1.55 or e.get("amount_yi", 0.0) >= 55.0:
             etf_spike = True
 
-    # Sentiment Temperature (0..100)
+    # Sentiment Temperature (0..100) enhanced with real A-share relay premium & broken-limit rate
     s_breadth = _clamp(0, 32, (up_ratio / 100.0) * 32.0)
     s_median = _clamp(0, 22, 11.0 + median_chg * 4.4)
     s_limit = _clamp(0, 24, 10.0 + (lu - ld * 2.2) * 0.18)
     s_liq = _clamp(0, 14, (proj_amt - 5000.0) / 1100.0)
     s_tail = _clamp(0, 8, (gt5 / max(1, gt5 + lt_m5)) * 8.0)
-    temp = round(_clamp(5, 98, s_breadth + s_median + s_limit + s_liq + s_tail), 1)
+    s_relay_adj = 0.0
+    if (sealed_lu + broken_lu) >= 10:
+        if broken_rate >= 45.0:
+            s_relay_adj -= 7.0
+        elif broken_rate >= 36.0:
+            s_relay_adj -= 3.5
+        elif broken_rate <= 22.0 and sealed_lu >= 25:
+            s_relay_adj += 3.0
+    if ylb_chg <= -3.0:
+        s_relay_adj -= 6.0
+    elif ylb_chg >= 2.0:
+        s_relay_adj += 4.0
+    temp = round(_clamp(5, 98, s_breadth + s_median + s_limit + s_liq + s_tail + s_relay_adj), 1)
 
     # 7-Stage Sentiment Phase
     if temp < 22 or (ld >= 35 and up_ratio < 20):
@@ -172,6 +189,14 @@ def analyze_macro_and_sentiment(
         "index_distortion_alert": index_distortion,
         "above_ma5": above_ma5,
         "above_ma20": above_ma20,
+        "sh_price": sh_price,
+        "sh_ma5": sh_ma5,
+        "sh_ma20": sh_ma20,
+        "broken_limit_rate": broken_rate,
+        "sealed_limit_up": sealed_lu,
+        "broken_limit_up": broken_lu,
+        "yesterday_lianban_chg": ylb_chg,
+        "relay_health": relay_health,
         "main_themes": main_themes,
         "net_sector_flow_yi": net_sector_flow_yi,
         "sh_chg": sh_chg,
@@ -235,6 +260,17 @@ def evaluate_market_gate(
         red_flags.append(f"非ST跌停达 {ld} 家（≥18家风险阈值），核按钮风险扩散")
     else:
         pass_checks.append(f"非ST跌停仅 {ld} 家，无系统性核按钮")
+
+    # 3b. Short-term relay & broken-limit rate guard (炸板率 + 昨日连板溢价率)
+    broken_rate = float(macro_ctx.get("broken_limit_rate", 0.0) or 0.0)
+    touched_lu = int(macro_ctx.get("sealed_limit_up", 0) or 0) + int(macro_ctx.get("broken_limit_up", 0) or 0)
+    ylb_chg = float(macro_ctx.get("yesterday_lianban_chg", 0.0) or 0.0)
+    if touched_lu >= 12 and broken_rate >= 48.0:
+        yellow_flags.append(f"盘中炸板率高达 {broken_rate}%（封{macro_ctx.get('sealed_limit_up',0)}/炸{macro_ctx.get('broken_limit_up',0)}），量化砸盘高危，严禁打板追高")
+    elif ylb_chg <= -3.5:
+        yellow_flags.append(f"昨日连板指数大跌 {ylb_chg:+.2f}%（接力亏钱效应爆发），短线高位切忌接力")
+    elif ylb_chg >= 1.5 and broken_rate <= 28.0:
+        pass_checks.append(f"短线接力健康（昨日连板 {ylb_chg:+.2f}% · 炸板率 {broken_rate}%）")
 
     # 4. Liquidity & Main-Force Flow Check
     if sh_chg <= -1.0 and vol_ratio < 0.88:
@@ -492,6 +528,7 @@ def score_stock(
     q = stock_bundle["quote"]
     kl = stock_bundle["kline"]
     mf = stock_bundle.get("moneyflow")
+    ev = stock_bundle.get("events") or {}
     tech = compute_technicals(kl, q)
     cfg = account_config or {"capital_wan": 10.0, "max_risk_per_trade_pct": 2.0, "single_pos_cap_pct": 35.0}
     gate = market_gate or {
@@ -590,6 +627,10 @@ def score_stock(
     elif pe <= 0:
         s_ind -= 10
         ind_notes.append("亏损股(PE为负)，中短线安全边际偏低")
+    bull_ev = ev.get("bull_hits") or []
+    if bull_ev:
+        s_ind += 6
+        ind_notes.append(f"近期正向公告催化: {bull_ev[0].get('title', '')[:28]}")
     s_ind = round(_clamp(10, 98, s_ind), 1)
 
     # -------- Factor 4: Capital Flow & Order Book (S_flow) --------
@@ -651,6 +692,15 @@ def score_stock(
         flow_notes.append(f"盘口买盘承接偏强 (委比 {weibi:+.1f}%)")
     elif weibi <= -25:
         s_flow -= 5
+    msig = ev.get("margin_signal")
+    if isinstance(msig, dict):
+        m_yi = float(msig.get("net_yi", 0.0))
+        if m_yi >= 0.5:
+            s_flow += 5
+            flow_notes.append(f"融资盘加仓 ({msig.get('date','')} 净买入 +{m_yi:.2f}亿)")
+        elif m_yi <= -0.8:
+            s_flow -= 5
+            flow_notes.append(f"融资盘撤离 ({msig.get('date','')} 净卖出 {m_yi:.2f}亿)")
     s_flow = round(_clamp(10, 98, s_flow), 1)
 
     # -------- Factor 5: Swing Tech & Chip Safety (S_tech) --------
@@ -731,6 +781,21 @@ def score_stock(
             "msg": f"乖离率超中短线红线 (BIAS5={tech['bias5']}% / BIAS20={tech['bias20']}%)，只等回踩绝不追高",
         })
         p_mine += 12
+    # Official announcement & news hard-event minefield checks (立案/退市/业绩雷/减持/解禁/监管函/强赎)
+    for hit in (ev.get("critical_hits") or [])[:2]:
+        mines.append({
+            "severity": "一票否决",
+            "penalty": 28,
+            "msg": f"重大公告雷 ({hit.get('date','')})：{hit.get('title','')[:42]}",
+        })
+        p_mine += 28
+    for hit in (ev.get("high_risk_hits") or [])[:2]:
+        mines.append({
+            "severity": "高危排雷",
+            "penalty": 14,
+            "msg": f"减持/解禁/监管风险 ({hit.get('date','')})：{hit.get('title','')[:42]}",
+        })
+        p_mine += 14
 
     # -------- Composite ALPHA-SWING-CN Score --------
     w_m = float(weights.get("macro", 0.22))
