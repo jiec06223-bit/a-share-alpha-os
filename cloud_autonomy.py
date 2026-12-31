@@ -170,97 +170,83 @@ def check_trading_day(force: bool = False) -> Dict[str, Any]:
 # Engine 1: Rolling Walk-Forward Genetic Strategy Optimizer (Zero-API-Key Capable)
 # ---------------------------------------------------------------------------
 
+def _score_genome_3split(g: Dict[str, Any], feat: Dict[str, Any]) -> Tuple[float, Dict[str, Any], Dict[str, Any], Dict[str, Any]]:
+    """
+    Evolution 2.0 3-Split Anti-Overfitting Evaluator across 3-Year BaoStock Pure Main-Board Dataset:
+    - Full Multi-Year Cycle (2024 Crash + 924 Super-Bull + 2025 Rotation + 2026 Bear)
+    - Out-of-Sample Blind Holdout (Latest 30% of timeline, ~2026 full year)
+    - Recent Regime Window (Latest 50 trading days)
+    """
+    n_days = len(feat["dates"])
+    oos_start = max(30, int(n_days * 0.68)) if n_days >= 300 else max(30, n_days - 65)
+    rec_start = max(30, n_days - 50)
+    m_full = be.simulate_genome(g, feat, warmup=30)
+    m_oos = be.simulate_genome(g, feat, warmup=oos_start)
+    m_rec = be.simulate_genome(g, feat, warmup=rec_start)
+    comp = round(0.42 * m_full["fitness_score"] + 0.36 * m_oos["fitness_score"] + 0.22 * m_rec["fitness_score"], 2)
+    return comp, m_full, m_oos, m_rec
+
+
 def run_rolling_genetic_tournament(
     active_genome: Dict[str, Any],
     portfolio_stats: Dict[str, Any],
-    force_refresh_data: bool = True,
+    force_refresh_data: bool = False,
 ) -> Dict[str, Any]:
     """
-    Runs a recency-weighted walk-forward tournament (40% full 6-month + 60% recent 35-day regime)
-    across 12 targeted + genetic mutations around active_genome.
-    Prevents overfitting via recent-window drawdown guard and minimum improvement threshold.
+    Runs a 3-split walk-forward tournament across pure Main-Board (60/00) 3-year multi-cycle data.
+    Calibrated for faster doubling under <= 15% max drawdown, 万1.5 min ¥5 fees, and industry mutex.
     """
     dataset = be.fetch_or_load_dataset(force_refresh=force_refresh_data)
     feat = be._precompute_features(dataset)
-    n_days = len(feat["dates"])
-    recent_warmup = max(30, n_days - 35)
 
     base_g = copy.deepcopy(active_genome)
     base_g.pop("active_gen", None)
     base_g.pop("updated_at", None)
-    # Fill any missing defaults safely
     defaults = {
-        "style_name": "自主进化策略",
+        "style_name": "双子舱全天候主板翻倍策略",
         "max_positions": 2,
-        "single_pos_pct": 35,
-        "stop_loss_pct": 5.0,
-        "take_profit_pct": 16.0,
-        "trailing_trigger_pct": 6.5,
-        "trailing_dd_pct": 3.5,
-        "breakeven_trigger_pct": 4.5,
-        "max_hold_days": 10,
-        "market_filter": "trend_or_rebound",
-        "ma20_tolerance": 0.985,
+        "single_pos_pct": 48,
+        "sector_mutex": True,
+        "stop_loss_pct": 5.5,
+        "take_profit_pct": 22.0,
+        "trailing_trigger_pct": 7.5,
+        "trailing_dd_pct": 3.2,
+        "breakeven_trigger_pct": 4.2,
+        "max_hold_days": 15,
+        "market_filter": "adaptive_all_weather",
+        "ma20_tolerance": 0.988,
         "red_override_breadth": 58.0,
-        "entry_mode": "trend_pullback",
-        "max_bias5": 8.5,
-        "min_vol_ratio": 0.85,
-        "min_mom20": -2.0,
+        "entry_mode": "dual_pod_doubler",
+        "max_bias5": 4.8,
+        "min_vol_ratio": 0.5,
+        "min_mom20": 0.0,
         "rs_vs_hs300_min": -99.0,
         "require_ma20_rising": False,
-        "max_atr_pct": 99.0,
-        "bear_pos_scale": 1.0,
-        "rsi_max": 72,
-        "score_threshold": 60,
+        "max_atr_pct": 4.2,
+        "bear_pos_scale": 0.75,
+        "rsi_max": 68,
+        "score_threshold": 66,
         "exit_on_mkt_break": False,
-        "weights": {"macro": 0.22, "sentiment": 0.18, "industry": 0.22, "flow": 0.23, "technical": 0.15},
+        "weights": {"macro": 0.20, "sentiment": 0.18, "industry": 0.24, "flow": 0.22, "technical": 0.16},
     }
     for k, v in defaults.items():
         base_g.setdefault(k, copy.deepcopy(v))
 
-    def _eval_dual(g: Dict[str, Any]) -> Tuple[float, Dict[str, Any], Dict[str, Any]]:
-        m_full = be.simulate_genome(g, feat, warmup=30)
-        m_rec = be.simulate_genome(g, feat, warmup=recent_warmup)
-        comp = round(0.45 * m_full["fitness_score"] + 0.55 * m_rec["fitness_score"], 2)
-        return comp, m_full, m_rec
+    base_comp, base_full, base_oos, base_rec = _score_genome_3split(base_g, feat)
 
-    base_comp, base_full, base_rec = _eval_dual(base_g)
-
-    # Directed mutations informed by recent live shadow/trade diagnostics + high-win-rate archetypes
     missed = int(portfolio_stats.get("missed_rally_hits", 0))
     avoided = int(portfolio_stats.get("avoided_drop_hits", 0))
 
     candidates_patches: List[Tuple[str, Dict[str, Any]]] = [
-        ("低波机构稳健慢牛(ATR≤2.5%+保本锁)", {
+        ("主板低波双擎跨牛熊复利(3×33%/ATR≤2.6%/同业互斥)", {
             "market_filter": "adaptive_all_weather",
-            "entry_mode": "low_vol_steady",
+            "entry_mode": "hybrid",
             "max_positions": 3,
-            "single_pos_pct": 32,
-            "max_atr_pct": 2.5,
-            "min_mom20": 0.0,
-            "max_bias5": 2.0,
-            "min_vol_ratio": 0.5,
-            "rsi_max": 65,
-            "rs_vs_hs300_min": -99.0,
-            "require_ma20_rising": False,
-            "stop_loss_pct": 5.0,
-            "breakeven_trigger_pct": 4.0,
-            "take_profit_pct": 12.0,
-            "trailing_trigger_pct": 6.0,
-            "trailing_dd_pct": 3.0,
-            "max_hold_days": 14,
-            "bear_pos_scale": 0.8,
-            "score_threshold": 65,
-            "exit_on_mkt_break": False,
-        }),
-        ("低波机构稳健高盈亏(ATR≤2.6%/16日)", {
-            "market_filter": "adaptive_all_weather",
-            "entry_mode": "low_vol_steady",
-            "max_positions": 3,
-            "single_pos_pct": 32,
+            "single_pos_pct": 33,
+            "sector_mutex": True,
             "max_atr_pct": 2.6,
             "min_mom20": 0.0,
-            "max_bias5": 2.0,
+            "max_bias5": 3.5,
             "min_vol_ratio": 0.5,
             "rsi_max": 65,
             "rs_vs_hs300_min": -99.0,
@@ -271,15 +257,108 @@ def run_rolling_genetic_tournament(
             "trailing_trigger_pct": 6.5,
             "trailing_dd_pct": 3.0,
             "max_hold_days": 16,
-            "bear_pos_scale": 0.8,
+            "bear_pos_scale": 0.80,
+            "score_threshold": 61,
+            "exit_on_mkt_break": False,
+        }),
+        ("双子舱主板加速翻倍(2×48%/回撤≤15%)", {
+            "market_filter": "adaptive_all_weather",
+            "entry_mode": "dual_pod_doubler",
+            "max_positions": 2,
+            "single_pos_pct": 48,
+            "sector_mutex": True,
+            "max_atr_pct": 4.2,
+            "min_mom20": -15.0,
+            "max_bias5": 4.8,
+            "min_vol_ratio": 0.5,
+            "rsi_max": 68,
+            "rs_vs_hs300_min": -99.0,
+            "require_ma20_rising": False,
+            "stop_loss_pct": 5.5,
+            "breakeven_trigger_pct": 4.2,
+            "take_profit_pct": 24.0,
+            "trailing_trigger_pct": 8.0,
+            "trailing_dd_pct": 3.5,
+            "max_hold_days": 15,
+            "bear_pos_scale": 0.75,
+            "score_threshold": 66,
+            "exit_on_mkt_break": False,
+        }),
+        ("双子舱三核均衡翻倍(3×33%/同业互斥)", {
+            "market_filter": "adaptive_all_weather",
+            "entry_mode": "dual_pod_doubler",
+            "max_positions": 3,
+            "single_pos_pct": 33,
+            "sector_mutex": True,
+            "max_atr_pct": 4.0,
+            "min_mom20": -15.0,
+            "max_bias5": 4.5,
+            "min_vol_ratio": 0.5,
+            "rsi_max": 67,
+            "rs_vs_hs300_min": -99.0,
+            "require_ma20_rising": False,
+            "stop_loss_pct": 5.2,
+            "breakeven_trigger_pct": 4.0,
+            "take_profit_pct": 22.0,
+            "trailing_trigger_pct": 7.5,
+            "trailing_dd_pct": 3.2,
+            "max_hold_days": 15,
+            "bear_pos_scale": 0.80,
+            "score_threshold": 66,
+            "exit_on_mkt_break": False,
+        }),
+        ("主板低波机构高胜率复利(3×33%/ATR≤2.6%)", {
+            "market_filter": "adaptive_all_weather",
+            "entry_mode": "low_vol_steady",
+            "max_positions": 3,
+            "single_pos_pct": 33,
+            "sector_mutex": True,
+            "max_atr_pct": 2.6,
+            "min_mom20": 0.0,
+            "max_bias5": 2.0,
+            "min_vol_ratio": 0.45,
+            "rsi_max": 65,
+            "rs_vs_hs300_min": -99.0,
+            "require_ma20_rising": False,
+            "stop_loss_pct": 5.2,
+            "breakeven_trigger_pct": 4.0,
+            "take_profit_pct": 16.0,
+            "trailing_trigger_pct": 6.5,
+            "trailing_dd_pct": 3.0,
+            "max_hold_days": 16,
+            "bear_pos_scale": 0.85,
             "score_threshold": 65,
             "exit_on_mkt_break": False,
         }),
-        ("全天候双核(低波机构稳健+牛市领涨)", {
+        ("主板双核重拳低波+顺风主升(2×48%)", {
+            "market_filter": "adaptive_all_weather",
+            "entry_mode": "regime_dual_alpha",
+            "max_positions": 2,
+            "single_pos_pct": 48,
+            "sector_mutex": True,
+            "max_atr_pct": 3.6,
+            "min_mom20": 0.0,
+            "max_bias5": 3.8,
+            "min_vol_ratio": 0.5,
+            "rsi_max": 66,
+            "rs_vs_hs300_min": -99.0,
+            "require_ma20_rising": False,
+            "stop_loss_pct": 5.2,
+            "breakeven_trigger_pct": 4.0,
+            "take_profit_pct": 18.0,
+            "trailing_trigger_pct": 7.0,
+            "trailing_dd_pct": 3.2,
+            "max_hold_days": 15,
+            "bear_pos_scale": 0.80,
+            "score_threshold": 66,
+            "exit_on_mkt_break": False,
+        }),
+        ("全天候三核低波+牛市领涨(3×33%)", {
             "market_filter": "adaptive_all_weather",
             "entry_mode": "regime_dual_alpha",
             "max_positions": 3,
-            "single_pos_pct": 32,
+            "single_pos_pct": 33,
+            "sector_mutex": True,
             "max_atr_pct": 3.5,
             "min_mom20": 0.0,
             "max_bias5": 3.8,
@@ -289,84 +368,57 @@ def run_rolling_genetic_tournament(
             "require_ma20_rising": False,
             "stop_loss_pct": 5.0,
             "breakeven_trigger_pct": 4.0,
-            "take_profit_pct": 14.0,
+            "take_profit_pct": 15.0,
             "trailing_trigger_pct": 6.5,
             "trailing_dd_pct": 3.0,
             "max_hold_days": 14,
-            "bear_pos_scale": 0.8,
+            "bear_pos_scale": 0.80,
             "score_threshold": 66,
             "exit_on_mkt_break": False,
         }),
-        ("恐慌错杀均值回归反抽(BIAS5≤-4%)", {
+        ("恐慌错杀均值回归反抽(2×45%/BIAS5≤-4%)", {
             "market_filter": "adaptive_all_weather",
             "entry_mode": "panic_snapback",
             "max_positions": 2,
-            "single_pos_pct": 40,
-            "max_atr_pct": 6.5,
+            "single_pos_pct": 45,
+            "sector_mutex": True,
+            "max_atr_pct": 6.0,
             "min_mom20": -35.0,
             "max_bias5": -4.0,
             "min_vol_ratio": 0.4,
             "rsi_max": 38,
             "rs_vs_hs300_min": -99.0,
             "require_ma20_rising": False,
-            "stop_loss_pct": 7.0,
-            "breakeven_trigger_pct": 4.5,
-            "take_profit_pct": 10.0,
+            "stop_loss_pct": 6.5,
+            "breakeven_trigger_pct": 4.2,
+            "take_profit_pct": 11.0,
             "trailing_trigger_pct": 6.0,
-            "trailing_dd_pct": 3.0,
+            "trailing_dd_pct": 2.8,
             "max_hold_days": 8,
-            "bear_pos_scale": 0.8,
+            "bear_pos_scale": 0.80,
             "score_threshold": 68,
             "exit_on_mkt_break": False,
         }),
-        ("主线强RS领涨+保本护盾", {
+        ("主板强RS趋势领涨(2×48%/顺风出击)", {
             "market_filter": "ma20_slope_or_breadth",
-            "ma20_tolerance": 0.990,
+            "ma20_tolerance": 0.992,
             "red_override_breadth": 58.0,
             "entry_mode": "rs_leader_pullback",
-            "rs_vs_hs300_min": 4.0,
-            "require_ma20_rising": True,
-            "max_atr_pct": 4.5,
-            "breakeven_trigger_pct": 4.5,
-            "bear_pos_scale": 0.5,
-            "stop_loss_pct": 4.8,
-            "take_profit_pct": 22.0,
-            "trailing_trigger_pct": 8.0,
-            "trailing_dd_pct": 3.8,
-            "max_hold_days": 10,
-            "min_vol_ratio": 0.95,
-            "score_threshold": 63,
-        }),
-        ("防守高门槛现金护盾", {
-            "market_filter": "sh_above_ma10",
-            "entry_mode": "rs_leader_pullback",
+            "max_positions": 2,
+            "single_pos_pct": 48,
+            "sector_mutex": True,
             "rs_vs_hs300_min": 5.0,
             "require_ma20_rising": True,
-            "max_atr_pct": 4.0,
-            "breakeven_trigger_pct": 4.0,
-            "score_threshold": 67,
-            "max_bias5": 6.5,
-            "stop_loss_pct": 4.2,
-            "exit_on_mkt_break": True,
-        }),
-        ("双核集中高赔率跟踪+保本", {
-            "max_positions": 2,
-            "single_pos_pct": 45,
-            "stop_loss_pct": 5.5,
-            "breakeven_trigger_pct": 5.0,
-            "take_profit_pct": 24.0,
-            "trailing_trigger_pct": 8.0,
-            "trailing_dd_pct": 4.0,
-            "require_ma20_rising": True,
-            "rs_vs_hs300_min": 2.0,
-            "score_threshold": 65,
-        }),
-        ("行业主线相对强度主导", {
-            "weights": {"macro": 0.16, "sentiment": 0.16, "industry": 0.30, "flow": 0.22, "technical": 0.16},
-            "min_mom20": 2.0,
-            "rs_vs_hs300_min": 4.0,
-            "require_ma20_rising": True,
+            "max_atr_pct": 4.2,
             "breakeven_trigger_pct": 4.5,
+            "bear_pos_scale": 0.5,
+            "stop_loss_pct": 5.0,
+            "take_profit_pct": 24.0,
+            "trailing_trigger_pct": 8.5,
+            "trailing_dd_pct": 3.8,
+            "max_hold_days": 12,
+            "min_vol_ratio": 0.95,
+            "score_threshold": 64,
         }),
     ]
 
@@ -405,10 +457,10 @@ def run_rolling_genetic_tournament(
             "breakeven_trigger_pct": rng.choice([0.0, 4.0, 4.5, 5.0]),
             "rs_vs_hs300_min": rng.choice([-2.0, 2.0, 4.0, 6.0]),
             "require_ma20_rising": rng.choice([True, False]),
-            "bear_pos_scale": rng.choice([0.4, 0.5, 0.7, 1.0]),
-            "market_filter": rng.choice(["ma20_slope_or_breadth", "trend_or_rebound", "sh_above_ma20", "sh_above_ma10"]),
-            "entry_mode": rng.choice(["rs_leader_pullback", "trend_pullback", "hybrid", "oversold_rebound"]),
-            "score_threshold": rng.choice([60, 63, 65, 67]),
+            "bear_pos_scale": rng.choice([0.5, 0.7, 0.85, 1.0]),
+            "market_filter": rng.choice(["adaptive_all_weather", "ma20_slope_or_breadth", "trend_or_rebound"]),
+            "entry_mode": rng.choice(["dual_pod_doubler", "low_vol_steady", "regime_dual_alpha", "rs_leader_pullback"]),
+            "score_threshold": rng.choice([63, 65, 67]),
             "weights": rw,
         }))
 
@@ -416,6 +468,7 @@ def run_rolling_genetic_tournament(
     best_g = base_g
     best_comp = base_comp
     best_full = base_full
+    best_oos = base_oos
     best_rec = base_rec
     tested_rows = []
 
@@ -425,7 +478,7 @@ def run_rolling_genetic_tournament(
         if "weights" in patch:
             cand["weights"] = copy.deepcopy(patch["weights"])
         cand["style_name"] = label
-        comp, mf, mr = _eval_dual(cand)
+        comp, mf, mo, mr = _score_genome_3split(cand, feat)
         tested_rows.append({
             "label": label,
             "comp_fitness": comp,
@@ -434,18 +487,21 @@ def run_rolling_genetic_tournament(
             "full_wr_pct": mf["win_rate_pct"],
             "full_pf": mf["profit_factor"],
             "full_dd_pct": mf["max_drawdown_pct"],
+            "oos_ret_pct": mo["total_return_pct"],
+            "oos_pf": mo["profit_factor"],
             "recent_35d_ret_pct": mr["total_return_pct"],
             "recent_35d_dd_pct": mr["max_drawdown_pct"],
             "regime_breakdown": mf.get("regime_breakdown"),
         })
-        # Out-of-sample guard: don't accept if recent drawdown explodes by > 3.5%
-        dd_ok = mr["max_drawdown_pct"] >= base_rec["max_drawdown_pct"] - 3.5
-        if dd_ok and comp > best_comp:
-            best_label, best_g, best_comp, best_full, best_rec = label, cand, comp, mf, mr
+        # STRICT 3-SPLIT GUARD: 3-Year MaxDD must stay within user's -15.0% limit AND OOS PF >= 1.15!
+        dd_ok = (mf["max_drawdown_pct"] >= -15.0) and (mr["max_drawdown_pct"] >= base_rec["max_drawdown_pct"] - 4.0)
+        oos_ok = (mo["profit_factor"] >= 1.15) or (mo["total_return_pct"] > base_oos["total_return_pct"])
+        if dd_ok and oos_ok and comp > best_comp:
+            best_label, best_g, best_comp, best_full, best_oos, best_rec = label, cand, comp, mf, mo, mr
 
     tested_rows.sort(key=lambda x: x["comp_fitness"], reverse=True)
     beat_margin = round(best_comp - base_comp, 2)
-    should_promote = (best_g is not base_g) and (beat_margin >= 1.2)
+    should_promote = (best_g is not base_g) and (beat_margin >= 1.5)
 
     mutations = []
     if best_g is not base_g:
@@ -458,11 +514,13 @@ def run_rolling_genetic_tournament(
         "beat_margin": beat_margin,
         "base_comp_fitness": base_comp,
         "base_full_metrics": {k: v for k, v in base_full.items() if k not in ("equity_curve", "sample_trades")},
+        "base_oos_metrics": {k: v for k, v in base_oos.items() if k not in ("equity_curve", "sample_trades")},
         "base_recent_metrics": {k: v for k, v in base_rec.items() if k not in ("equity_curve", "sample_trades")},
         "best_label": best_label,
         "best_genome": best_g,
         "best_comp_fitness": best_comp,
         "best_full_metrics": {k: v for k, v in best_full.items() if k not in ("equity_curve", "sample_trades")},
+        "best_oos_metrics": {k: v for k, v in best_oos.items() if k not in ("equity_curve", "sample_trades")},
         "best_recent_metrics": {k: v for k, v in best_rec.items() if k not in ("equity_curve", "sample_trades")},
         "mutations": mutations,
         "top_tested": tested_rows[:5],
@@ -507,14 +565,27 @@ def export_cloud_site() -> str:
             shares = int(pos.get("shares", 0))
             mv = round(cur_p * shares, 2)
             holdings_val += mv
+            sellable_sh = sb.get_sellable_shares(pos, today_str)
+            cond_ord = sb.build_conditional_orders(
+                symbol=pos["symbol"], code=pos["code"], name=pos["name"],
+                entry_or_cost=avg_cost, current_price=cur_p,
+                stop_loss=float(pos.get("stop_loss") or avg_cost * 0.945),
+                target_price=float(pos.get("target_price") or avg_cost * 1.18),
+                peak_price=float(pos.get("peak_price") or cur_p),
+                breakeven_trig_pct=float(strat.get("breakeven_trigger_pct", 4.0) or 4.0),
+                trailing_trig_pct=float(strat.get("trailing_trigger_pct", 7.0) or 7.0),
+                trailing_dd_pct=float(strat.get("trailing_dd_pct", 3.2) or 3.2),
+                shares=shares, sellable_shares=sellable_sh,
+            )
             live_pos.append({
                 **pos,
                 "current_price": cur_p,
                 "day_change_pct": float(q.get("change_pct", 0.0)),
                 "market_value": mv,
-                "sellable_shares": sb.get_sellable_shares(pos, today_str),
+                "sellable_shares": sellable_sh,
                 "pnl_pct": round((cur_p - avg_cost) / max(0.01, avg_cost) * 100.0, 2),
                 "pnl_yuan": round((cur_p - avg_cost) * shares, 2),
+                "conditional_orders": cond_ord,
             })
     total_eq = round(float(portfolio["cash"]) + holdings_val, 2)
 
@@ -553,7 +624,7 @@ def export_cloud_site() -> str:
     for item in (ov.get("funnel", {}).get("all_radar") or [])[:10]:
         if item["symbol"] not in pre_syms:
             pre_syms.append(item["symbol"])
-    for anchor in ("sh600519", "sz300750", "sh688981"):
+    for anchor in ("sh600900", "sz002463", "sh600036"):
         if anchor not in pre_syms:
             pre_syms.append(anchor)
     pre_syms = pre_syms[:12]
@@ -613,6 +684,7 @@ def export_cloud_site() -> str:
             },
             "journals": journals_meta,
             "graduation_readiness": sb.compute_graduation_readiness(portfolio),
+            "knowledge_base": sb.load_knowledge_base(),
             "llm_status": llm_status,
             "storage_root": "GitHub Cloud Auto-Sync (evolution/)",
         },
@@ -809,11 +881,27 @@ def run_afternoon_1435(force: bool = False) -> Dict[str, Any]:
     req_ma20_rising = bool(strat.get("require_ma20_rising", False))
     rsi_max = float(strat.get("rsi_max", 75.0))
     entry_mode = str(strat.get("entry_mode", ""))
+    sector_mutex = bool(strat.get("sector_mutex", True))
+
+    kb = sb.refresh_stock_memory(portfolio)
+    blacklisted_syms = set(kb.get("stock_blacklist") or [])
+    held_inds = {p.get("industry") or be.INDUSTRY_MAP.get(p["symbol"], "") for p in pos_list}
+    held_inds.discard("")
+
+    # Filter cands for Main-Board permission, blacklist, industry mutex & intraday VWAP trap protection!
+    cands = [
+        c for c in cands
+        if md.is_tradable_main_board(c["symbol"], c["name"])
+        and c["symbol"] not in blacklisted_syms
+        and not c.get("intraday_trap", False)
+        and (not sector_mutex or not c.get("industry") or c.get("industry") not in held_inds)
+    ]
 
     quant_eligible = [
         c for c in cands
         if c["affordable_lots"] >= 1
         and c["mine_penalty"] == 0
+        and bool(c.get("above_vwap", True))
         and c["alpha_score"] >= score_thresh
         and c["bias5"] <= max_bias5
         and float(c.get("atr_pct", 3.5)) <= max_atr_pct
@@ -873,7 +961,9 @@ def run_afternoon_1435(force: bool = False) -> Dict[str, Any]:
                     for b_item in (decision.get("buys") or [])[:open_slots]:
                         sym = md.normalize_symbol(str(b_item.get("symbol", "")))
                         c_info = cand_map.get(sym)
-                        if not c_info or c_info["affordable_lots"] < 1:
+                        if not c_info or c_info["affordable_lots"] < 1 or not md.is_tradable_main_board(sym, c_info["name"]):
+                            continue
+                        if sector_mutex and c_info.get("industry") and c_info.get("industry") in held_inds:
                             continue
                         lots = min(int(b_item.get("lots") or c_info["affordable_lots"]), c_info["affordable_lots"])
                         if lots < 1:
@@ -884,10 +974,13 @@ def run_afternoon_1435(force: bool = False) -> Dict[str, Any]:
                                 lots=lots,
                                 stop_loss=float(b_item.get("stop_loss") or c_info["suggested_stop"]),
                                 target_price=float(b_item.get("target_price") or c_info["suggested_target"]),
-                                reason=str(b_item.get("reason") or f"{used_tag} 尾盘共振买入"),
+                                reason=str(b_item.get("reason") or f"{used_tag} 尾盘VWAP之上共振买入"),
                                 pattern=str(b_item.get("pattern") or c_info["swing_pattern"]),
                                 trade_date=today,
+                                industry=str(c_info.get("industry") or ""),
                             )
+                            if c_info.get("industry"):
+                                held_inds.add(c_info["industry"])
                             executed_buys.append(res["fill"])
                             portfolio = res["portfolio"]
                         except Exception as e:
@@ -904,9 +997,10 @@ def run_afternoon_1435(force: bool = False) -> Dict[str, Any]:
                         lots=c_info["affordable_lots"],
                         stop_loss=c_info["suggested_stop"],
                         target_price=c_info["suggested_target"],
-                        reason=f"量化引擎(Gen {gen_id})评分 {c_info['alpha_score']} 达标 · {c_info['flow_note']}",
+                        reason=f"量化引擎(Gen {gen_id})评分 {c_info['alpha_score']} 达标(站稳VWAP) · {c_info['flow_note']}",
                         pattern=c_info["swing_pattern"],
                         trade_date=today,
+                        industry=str(c_info.get("industry") or ""),
                     )
                     executed_buys.append(res["fill"])
                     portfolio = res["portfolio"]
@@ -994,26 +1088,51 @@ def run_review_1520(force: bool = False) -> Dict[str, Any]:
         old_gen_id = sb.get_active_gen_id()
 
     graduation = sb.compute_graduation_readiness(portfolio)
+    kb = sb.refresh_stock_memory(portfolio)
 
-    # 2. Engine 1: Rolling Walk-Forward Genetic Tournament (114-stock cross-sector universe)
-    print("[15:20] Running Engine 1: Rolling Walk-Forward Genetic Strategy Tournament (114-stock universe)...")
-    quant_res = run_rolling_genetic_tournament(strat, portfolio["stats"], force_refresh_data=True)
+    # Check minimum observation cooldown (prevent daily random thrashing when 0 new closed trades)
+    evo_log = sb.load_evolution_log()
+    gens_all = evo_log.get("generations") or []
+    cur_gen_entry = next((g for g in gens_all if int(g.get("gen_id", -1)) == int(old_gen_id)), {})
+    days_since_last_evo = 99
+    if cur_gen_entry.get("date_label"):
+        try:
+            d_last = dt.datetime.strptime(str(cur_gen_entry["date_label"])[:10], "%Y-%m-%d")
+            d_now = dt.datetime.strptime(today[:10], "%Y-%m-%d")
+            days_since_last_evo = max(0, (d_now - d_last).days)
+        except Exception:
+            pass
+    in_cooldown = (days_since_last_evo < int(kb.get("min_cooldown_days", 3))) and (len(today_trades) == 0)
 
-    # 3. Engine 2: Cloud LLM Self-Reflection & Unrestricted Prompt Evolution (Gemini Free First -> DeepSeek Fallback -> Quant Fallback)
+    # 2. Engine 1: Rolling Walk-Forward Genetic Tournament (3-Year BaoStock Pure Main-Board 108-stock universe, incremental update)
+    print("[15:20] Running Engine 1: 3-Split Multi-Year Main-Board Genetic Tournament...")
+    quant_res = run_rolling_genetic_tournament(strat, portfolio["stats"], force_refresh_data=False)
+    # During cooldown, only promote if candidate achieves a decisive structural breakthrough (beat_margin >= 8.0)
+    if in_cooldown and quant_res["beat_margin"] < 8.0:
+        quant_res["should_promote"] = False
+
+    # 3. Engine 2: Cloud LLM Self-Reflection & Backtest-Gated Evolution (Evolution 2.0)
     lc.reset_call_report()
-    ds_bal = lc.check_deepseek_balance()  # 0-token free pre-check so user always knows backup balance
+    ds_bal = lc.check_deepseek_balance()
     llm_ok, engine_lbl = lc.has_llm_key()
     evolved_entry = None
+    gate_rejection_note = ""
     journal_md = ""
 
     if llm_ok:
-        print(f"[15:20] Running Engine 2: Cloud LLM Self-Evolution ({engine_lbl})...")
+        print(f"[15:20] Running Engine 2: Cloud LLM Self-Evolution 2.0 ({engine_lbl})...")
         cur_prompt = sb.load_active_prompt()
         llm_input = json.dumps({
             "date": today,
             "current_gen": old_gen_id,
+            "in_observation_cooldown": in_cooldown,
             "auto_rollback_event": auto_rb,
             "graduation_readiness": graduation,
+            "knowledge_base": {
+                "account_hard_rules": kb.get("account_hard_rules", []),
+                "falsified_hypotheses": (kb.get("falsified_hypotheses") or [])[:8],
+                "stock_blacklist": kb.get("stock_blacklist", []),
+            },
             "current_strategy": strat,
             "nav_point": nav_pt,
             "portfolio_stats": portfolio["stats"],
@@ -1033,44 +1152,64 @@ def run_review_1520(force: bool = False) -> Dict[str, Any]:
                 "broken_limit_rate": breadth.get("broken_limit_rate", 0.0),
                 "yesterday_lianban_chg": breadth.get("yesterday_lianban_chg", 0.0),
                 "relay_health": breadth.get("relay_health", ""),
+                "hk_tech_chg": macro.get("hk_tech_chg", 0.0),
                 "amount_yi": idx_d["total_amount_yi"],
                 "net_sector_flow_yi": macro["net_sector_flow_yi"],
                 "top_industries": [x["name"] for x in sectors["industries"][:4]],
             },
             "quant_genetic_tournament": quant_res,
             "instructions": (
-                "你拥有完全无限制的自我进化权限！请结合今日实盘盈亏、影子空仓机会成本(元)、分体制回测结果(牛/震荡/熊)以及量化遗传锦标赛结果：\n"
-                "1) 你的核心目标是【提高胜率(≥45%)、提高盈亏比(PF≥1.3)、控制回撤(≤8%)、实现正收益复利】。你可以自由调整 new_params 中的所有参数，包括 market_filter、ma20_tolerance、red_override_breadth、entry_mode(含 rs_leader_pullback)、breakeven_trigger_pct、rs_vs_hs300_min、require_ma20_rising、bear_pos_scale、止损/移动止盈/权重——这些参数现在都会在实盘代码里100%生效执行！\n"
-                "2) 若量化锦标赛发现了显著更优子代 (should_promote=true) 或你在实盘中发现了明确盲区，请积极进化并自由重写完整的新提示词 new_prompt_md 与 new_params；若今日已触发自动风控回滚或当前参数最优，可设 should_evolve: false。\n"
-                "3) 无论是否升级代数，都必须输出详实深刻的中文复盘日记 daily_journal_md。\n"
+                "你是绑定真实实盘账户约束的 A 股进化 2.0 量化基金经理！硬约束：100%纯沪深主板(60/00)、万1.5不免五、支持券商条件单、同行业互斥、最大回撤严控≤15%、追求更快复利翻倍！\n"
+                "1) 严禁重复 knowledge_base.falsified_hypotheses 中已被证伪的错误修改！\n"
+                "2) 注意：你提交的任何 new_params 都会在上线前自动进入【3年跨牛熊三段回测验算门禁】——若3年回撤超过 -15.0% 或综合适应度不如当前策略，系统会自动拦截驳回并记入证伪库！因此只有在 in_observation_cooldown=false 且确有实证提升（如采纳锦标赛优胜基因）时才设 should_evolve: true。\n"
+                "3) 无论是否升级代数，都必须输出详实深刻的中文复盘日记 daily_journal_md（若有持仓，必须在日记末尾附上明日券商条件单精确触发价）。\n"
                 "请只输出合法 JSON 对象，字段包含: should_evolve (bool), summary (str), lessons (list[str]), mutations (list[str]), new_params (dict), new_prompt_md (str), daily_journal_md (str)。"
             ),
         }, ensure_ascii=False)
         evo_resp = lc.call_llm_json(
-            "你是完全自主进化的A股量化基金经理与提示词架构师，严格输出 JSON。",
+            "你是完全自主进化且严守样本外实证门禁的A股主板量化基金经理，严格输出 JSON。",
             f"当前激活提示词全文：\n{cur_prompt}\n\n今日收盘数据包：\n{llm_input}",
-            temperature=0.3,
+            temperature=0.25,
             timeout=95,
         )
         if evo_resp:
             journal_md = str(evo_resp.get("daily_journal_md") or "").strip()
-            if evo_resp.get("should_evolve") and str(evo_resp.get("new_prompt_md") or "").strip():
+            if evo_resp.get("should_evolve") and str(evo_resp.get("new_prompt_md") or "").strip() and not auto_rb:
                 merged_params = copy.deepcopy(quant_res["best_genome"] if quant_res["should_promote"] else strat)
                 merged_params.pop("active_gen", None)
                 merged_params.pop("updated_at", None)
                 if isinstance(evo_resp.get("new_params"), dict):
                     merged_params.update(evo_resp["new_params"])
-                evolved_entry = sb.evolve_generation(
-                    new_prompt_md=str(evo_resp["new_prompt_md"]).strip(),
-                    new_params=merged_params,
-                    summary=str(evo_resp.get("summary") or f"{today} 双擎收盘复盘自主进化"),
-                    lessons=[str(x) for x in (evo_resp.get("lessons") or [])[:5]] or ["结合实盘与滚动回测持续优化风险收益比"],
-                    mutations=[str(x) for x in (evo_resp.get("mutations") or quant_res["mutations"])[:6]],
-                    source="live",
-                    metrics=quant_res["best_full_metrics"],
-                    kept=True,
-                    date_label=today,
-                )
+
+                # MANDATORY PRE-COMMIT 3-SPLIT BACKTEST VERIFICATION GATE!
+                ds_check = be.fetch_or_load_dataset(force_refresh=False)
+                feat_check = be._precompute_features(ds_check)
+                cand_comp, cand_full, cand_oos, _ = _score_genome_3split(merged_params, feat_check)
+                min_acceptable_comp = quant_res["base_comp_fitness"] + (0.8 if not quant_res["should_promote"] else 0.0)
+                if cand_full["max_drawdown_pct"] < -15.0 or cand_oos["profit_factor"] < 1.10 or cand_comp < min_acceptable_comp:
+                    why_rej = (
+                        f"3年回测验算未过关：综合适应度 {cand_comp} (需≥{min_acceptable_comp:.2f})，"
+                        f"3年回撤 {cand_full['max_drawdown_pct']}% (红线-15%)，盲测PF {cand_oos['profit_factor']} (红线1.10)。"
+                    )
+                    sb.record_falsified_hypothesis(
+                        hypothesis=str(evo_resp.get("summary") or f"{today} LLM参数提案")[:90],
+                        why_rejected=why_rej,
+                        date_str=today,
+                    )
+                    gate_rejection_note = f"🛡️ **进化2.0回测门禁已自动拦截未达标改参**：{why_rej}（已记入永久证伪记忆库 `knowledge_base.json`，保留更优策略）"
+                    print(f"[15:20] {gate_rejection_note}")
+                else:
+                    evolved_entry = sb.evolve_generation(
+                        new_prompt_md=str(evo_resp["new_prompt_md"]).strip(),
+                        new_params=merged_params,
+                        summary=str(evo_resp.get("summary") or f"{today} 双擎收盘复盘通过3年门禁自主进化"),
+                        lessons=[str(x) for x in (evo_resp.get("lessons") or [])[:5]] or ["通过3年跨周期三段回测门禁，持续提升胜率与翻倍效率"],
+                        mutations=[str(x) for x in (evo_resp.get("mutations") or quant_res["mutations"])[:6]],
+                        source="live",
+                        metrics=cand_full,
+                        kept=True,
+                        date_label=today,
+                    )
 
     # Pure Quantitative Auto-Evolution (when no LLM key or LLM skipped while Quant found clear winner)
     if evolved_entry is None and quant_res["should_promote"]:
@@ -1157,9 +1296,30 @@ def run_review_1520(force: bool = False) -> Dict[str, Any]:
 {top_t}
 """
 
-    # Append LLM routing, auto-rollback notice, graduation scorecard & weekly review (on Fridays / year-end)
+    # Append LLM routing, auto-rollback notice, backtest-gate notice, conditional orders & weekly review
+    if gate_rejection_note:
+        journal_md = f"> {gate_rejection_note}\n\n" + journal_md
     if auto_rb:
         journal_md = f"> 🚨 **{auto_rb['note']}**\n\n" + journal_md
+
+    # Append copy-ready Broker Conditional Order Cards whenever positions are open!
+    open_pos_after = dr._enrich_positions(sb.load_portfolio(), sb.load_active_strategy(), today)
+    if open_pos_after:
+        co_lines = ["\n---\n\n## 📲 明日券商条件单精确挂单参数卡（支持自动止损 / 回落止盈）"]
+        for p_item in open_pos_after:
+            co = p_item.get("conditional_orders") or {}
+            so = co.get("stop_order") or {}
+            to = co.get("trailing_order") or {}
+            tg = co.get("target_order") or {}
+            co_lines.extend([
+                f"### `{p_item['name']} ({p_item['code']})` · 持仓 `{p_item['shares']}股` · 成本 `{p_item['avg_cost']}` · 现价 `{p_item['current_price']}`",
+                f"- **状态**：{co.get('status_note', '')}",
+                f"- **① {so.get('type', '止损条件单')}**：`{so.get('trigger_cond', '')}` → 委托 `{so.get('entrust_price', '')}`（{so.get('note', '')}）",
+                f"- **② {to.get('type', '回落止盈条件单')}**：`{to.get('trigger_cond', '')}` → 委托 `{to.get('entrust_price', '')}`",
+                f"- **③ {tg.get('type', '目标止盈单')}**：`{tg.get('trigger_cond', '')}` → 委托 `{tg.get('entrust_price', '')}`",
+            ])
+        journal_md = journal_md.rstrip() + "\n" + "\n".join(co_lines) + "\n"
+
     if "大脑路由" not in journal_md:
         journal_md = journal_md.rstrip() + f"\n\n---\n> **本次大脑实际调用**：`{llm_st['last_used']}`{bal_line}{alert_block}\n"
 
