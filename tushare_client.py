@@ -28,6 +28,7 @@ TUSHARE_URL = "http://api.tushare.pro"
 CST = dt.timezone(dt.timedelta(hours=8))
 
 _LOCK = threading.Lock()
+_KEY_LOCKS: Dict[str, threading.Lock] = {}
 _CACHE: Dict[str, Any] = {}
 _DENIED_APIS: Set[str] = set()
 _UNLOCKED_APIS: Set[str] = set()
@@ -109,11 +110,15 @@ def _call_tushare(api_name: str, params: Dict[str, Any], fields: str = "", timeo
         code = int(resp.get("code", -1))
         msg = str(resp.get("msg") or "")
         if code != 0:
-            # 40203 / permission denied -> remember cleanly for this process so we never spam or crash
+            # Distinguish permanent points/permission lock vs transient per-minute rate limit!
+            is_rate_limit = any(k in msg for k in ("频率", "每分钟", "频次"))
+            if is_rate_limit:
+                print(f"[Tushare] API '{api_name}' rate-limited (code={code}): {msg[:80]}")
+                return None
             if code in (40203, 40101) or any(k in msg for k in ("权限", "积分", "token", "不对", "无效")):
                 with _LOCK:
                     _DENIED_APIS.add(api_name)
-                print(f"[Tushare] API '{api_name}' unavailable on current token tier (code={code}): {msg[:80]}")
+                print(f"[Tushare] API '{api_name}' locked on current points tier (code={code}): {msg[:80]}")
             return None
         with _LOCK:
             _UNLOCKED_APIS.add(api_name)
@@ -126,22 +131,35 @@ def _call_tushare(api_name: str, params: Dict[str, Any], fields: str = "", timeo
 
 
 def _cached(key: str, ttl: float, fn):
+    """Single-flight thread-safe cache: ensures N concurrent threads fire ONLY 1 Tushare API call!"""
     now = time.time()
     with _LOCK:
         hit = _CACHE.get(key)
         if hit and (now - hit[0]) < ttl:
             return hit[1]
-    val = fn()
-    with _LOCK:
-        _CACHE[key] = (time.time(), val)
-    return val
+        klock = _KEY_LOCKS.setdefault(key, threading.Lock())
+    with klock:
+        now2 = time.time()
+        with _LOCK:
+            hit2 = _CACHE.get(key)
+            if hit2 and (now2 - hit2[0]) < ttl:
+                return hit2[1]
+        val = fn()
+        with _LOCK:
+            _CACHE[key] = (time.time(), val)
+        return val
 
 
-def _recent_trade_dates(lookback: int = 8) -> List[str]:
-    """Return recent weekday YYYYMMDD candidates descending (today -> lookback days ago)."""
+def _recent_trade_dates(lookback: int = 8, settled_only: bool = False) -> List[str]:
+    """
+    Return recent weekday YYYYMMDD candidates descending.
+    When settled_only=True and current CST time is before 16:30, skip today so we don't
+    burn a 1-call/min quota querying today's unsettled daily_basic!
+    """
     now = _now_cst()
+    start_delta = 1 if (settled_only and (now.hour * 60 + now.minute) < 16 * 60 + 30) else 0
     out = []
-    for delta in range(lookback + 4):
+    for delta in range(start_delta, start_delta + lookback + 6):
         d = now - dt.timedelta(days=delta)
         if d.weekday() < 5:
             out.append(d.strftime("%Y%m%d"))
@@ -163,7 +181,7 @@ def get_daily_basic_map() -> Dict[str, Dict[str, Any]]:
         return {}
 
     def _load():
-        for td in _recent_trade_dates(7):
+        for td in _recent_trade_dates(5, settled_only=True):
             rows = _call_tushare(
                 "daily_basic",
                 {"trade_date": td},
@@ -185,8 +203,8 @@ def get_daily_basic_map() -> Dict[str, Dict[str, Any]]:
                         "circ_mv_yi": round(float(x.get("circ_mv") or 0.0) / 10000.0, 2),
                     }
                 return mp
-            if "daily_basic" in _DENIED_APIS:
-                break
+            # Stop after 1 attempt if rate-limited or denied, never burn quota in a loop
+            break
         return {}
 
     return _cached("ts:daily_basic_map", ttl=3600.0, fn=_load)
