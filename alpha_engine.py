@@ -542,6 +542,7 @@ def score_stock(
     mf = stock_bundle.get("moneyflow")
     ev = stock_bundle.get("events") or {}
     m5_prof = stock_bundle.get("intraday_m5") or {}
+    ts_data = stock_bundle.get("tushare") or {}
     tech = compute_technicals(kl, q)
     cfg = account_config or {"capital_wan": 10.0, "max_risk_per_trade_pct": 2.0, "single_pos_cap_pct": 35.0}
     gate = market_gate or {
@@ -644,6 +645,26 @@ def score_stock(
     if bull_ev:
         s_ind += 6
         ind_notes.append(f"近期正向公告催化: {bull_ev[0].get('title', '')[:28]}")
+    # Tushare Pro fundamental quality: exact TTM dividend yield, ROE/OCFPS & positive forecast
+    ts_basic = ts_data.get("daily_basic") or {}
+    dv_ttm = float(ts_basic.get("dv_ttm") or 0.0)
+    if dv_ttm >= 4.0:
+        s_ind += 7
+        ind_notes.append(f"Tushare高股息现金牛护城河 (TTM股息率 {dv_ttm:.2f}%)")
+    elif dv_ttm >= 2.5:
+        s_ind += 4
+        ind_notes.append(f"Tushare稳健股息安全垫 (TTM股息率 {dv_ttm:.2f}%)")
+    ts_qual = ts_data.get("quality") or {}
+    if ts_qual:
+        roe_v = float(ts_qual.get("roe") or 0.0)
+        ocf_v = float(ts_qual.get("ocfps") or 0.0)
+        if roe_v >= 12.0 and ocf_v > 0:
+            s_ind += 5
+            ind_notes.append(f"Tushare优质财务质量 (ROE {roe_v:.1f}%, 经营现金流/股 +{ocf_v:.2f})")
+    ts_fc = ts_data.get("forecast") or {}
+    if ts_fc and ts_fc.get("type") in ("预增", "扭亏", "略增") and float(ts_fc.get("p_change_min") or 0.0) >= 30.0:
+        s_ind += 7
+        ind_notes.append(f"Tushare业绩预告高增催化 ({ts_fc.get('type')} +{ts_fc.get('p_change_min')}%)")
     s_ind = round(_clamp(10, 98, s_ind), 1)
 
     # -------- Factor 4: Capital Flow & Order Book (S_flow) --------
@@ -724,6 +745,13 @@ def score_stock(
         elif vwap_gap <= -0.8:
             s_flow -= 8
             flow_notes.append(f"被压制在分时均价线下方 (VWAP {vwap_val:.2f}, {vwap_gap:+.2f}%)，日内买盘偏弱")
+    # Tushare Pro Dragon-Tiger List institutional seat signal (机构专用净买入加分)
+    ts_lhb = ts_data.get("lhb_inst") or {}
+    if ts_lhb:
+        inst_net = float(ts_lhb.get("inst_net_wan") or 0.0)
+        if inst_net >= 2500.0:
+            s_flow += 8
+            flow_notes.append(f"Tushare近3日龙虎榜机构专用席位净买入 +{inst_net:.0f}万")
     s_flow = round(_clamp(10, 98, s_flow), 1)
 
     # -------- Factor 5: Swing Tech & Chip Safety (S_tech) --------
@@ -842,6 +870,53 @@ def score_stock(
             "msg": f"减持/解禁/监管风险 ({hit.get('date','')})：{hit.get('title','')[:42]}",
         })
         p_mine += 14
+    # Tushare Pro institutional hard-mine checks: upcoming 35d lockup unlock, earnings warning, Lhasa/inst dump, cashflow
+    for ul in (ts_data.get("upcoming_unlocks") or [])[:2]:
+        fr = float(ul.get("float_ratio_pct") or 0.0)
+        if fr >= 5.0:
+            mines.append({
+                "severity": "一票否决",
+                "penalty": 26,
+                "msg": f"Tushare限售解禁巨雷 ({ul.get('float_date','')} 将解禁 {fr:.1f}% {ul.get('share_type','')})",
+            })
+            p_mine += 26
+        elif fr >= 2.0:
+            mines.append({
+                "severity": "高危排雷",
+                "penalty": 14,
+                "msg": f"Tushare近期限售解禁预警 ({ul.get('float_date','')} 将解禁 {fr:.1f}%)",
+            })
+            p_mine += 14
+    if ts_fc and ts_fc.get("type") in ("首亏", "续亏", "预减", "略减"):
+        mines.append({
+            "severity": "一票否决",
+            "penalty": 28,
+            "msg": f"Tushare官方业绩预告雷 ({ts_fc.get('type')} {ts_fc.get('p_change_min')}%~{ts_fc.get('p_change_max')}%)",
+        })
+        p_mine += 28
+    if ts_lhb:
+        inst_net = float(ts_lhb.get("inst_net_wan") or 0.0)
+        if inst_net <= -2500.0:
+            mines.append({
+                "severity": "机构出货",
+                "penalty": 14,
+                "msg": f"Tushare龙虎榜机构专用席位大幅净卖出 {inst_net:.0f}万",
+            })
+            p_mine += 14
+        if int(ts_lhb.get("lhasa_buy_seats") or 0) >= 2 and int(ts_lhb.get("inst_buy_seats") or 0) == 0:
+            mines.append({
+                "severity": "散户接盘雷",
+                "penalty": 14,
+                "msg": "Tushare龙虎榜呈拉萨散户席位扎堆接盘且无机构承接，防次日核按钮",
+            })
+            p_mine += 14
+    if ts_qual and float(ts_qual.get("ocfps") or 0.0) < -0.2 and float(ts_qual.get("roe") or 0.0) < 3.0:
+        mines.append({
+            "severity": "财务质量雷",
+            "penalty": 12,
+            "msg": f"Tushare财务预警 (ROE仅 {ts_qual.get('roe')}% 且经营现金流/股为负 {ts_qual.get('ocfps')})",
+        })
+        p_mine += 12
 
     # -------- Composite ALPHA-SWING-CN Score --------
     w_m = float(weights.get("macro", 0.22))
@@ -969,6 +1044,7 @@ def score_stock(
         "quote": q,
         "moneyflow": mf,
         "live_flow_today": top_flow_hit,
+        "tushare": ts_data if ts_data.get("enabled") else None,
         "technicals": tech,
         "alpha_score": alpha_score,
         "raw_weighted_score": round(raw_weighted, 1),
