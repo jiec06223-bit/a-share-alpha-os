@@ -1893,19 +1893,31 @@ function renderAutoEvoTab(data) {
 
   const lpos = sp.live_positions || [];
   $("simOpenPosList").innerHTML = lpos.length
-    ? lpos.map((p) => `
-      <div class="holding-card" style="margin-bottom:6px;padding:8px 10px;">
-        <div>
-          <b>${p.name}</b> <span class="mono" style="font-size:11px;color:var(--text-muted)">${p.code}</span>
-          <span class="pill pill-accent" style="font-size:10px;margin-left:4px;">${p.sellable_shares > 0 ? "T+1可卖" : "今日T+1锁定"}</span>
-          <div class="card-sub mono">买入 ${p.buy_date} · ${p.shares}股 · 成本 ${p.avg_cost} → 现 ${p.current_price}</div>
+    ? lpos.map((p) => {
+      const co = p.conditional_orders;
+      const coHtml = co ? `
+        <div style="margin-top:6px;padding:6px 8px;border-radius:6px;background:rgba(56,189,248,0.08);border:1px dashed rgba(56,189,248,0.3);font-size:11px;line-height:1.55;">
+          <div>📲 <b>券商条件单参数</b>（${co.status_note}）：</div>
+          <div class="mono">• <b>${co.stop_order?.type}</b>：${co.stop_order?.trigger_cond} → ${co.stop_order?.entrust_price}</div>
+          <div class="mono">• <b>${co.trailing_order?.type}</b>：${co.trailing_order?.trigger_cond}</div>
+        </div>` : "";
+      return `
+      <div class="holding-card" style="margin-bottom:6px;padding:8px 10px;display:block;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <div>
+            <b>${p.name}</b> <span class="mono" style="font-size:11px;color:var(--text-muted)">${p.code}</span>
+            <span class="pill pill-accent" style="font-size:10px;margin-left:4px;">${p.sellable_shares > 0 ? "T+1可卖" : "今日T+1锁定"}</span>
+            <div class="card-sub mono">买入 ${p.buy_date} · ${p.shares}股 · 成本 ${p.avg_cost} → 现 ${p.current_price}</div>
+          </div>
+          <div class="mono" style="text-align:right;">
+            <div class="${chgClass(p.pnl_pct)}" style="font-weight:800;">${fmtPct(p.pnl_pct)} (${p.pnl_yuan >= 0 ? "+" : ""}${fmtYuan(p.pnl_yuan)})</div>
+            <div class="card-sub">止损 ${p.stop_loss} / 峰 ${p.peak_price}</div>
+          </div>
         </div>
-        <div class="mono" style="text-align:right;">
-          <div class="${chgClass(p.pnl_pct)}" style="font-weight:800;">${fmtPct(p.pnl_pct)} (${p.pnl_yuan >= 0 ? "+" : ""}${fmtYuan(p.pnl_yuan)})</div>
-          <div class="card-sub">止损 ${p.stop_loss} / 峰 ${p.peak_price}</div>
-        </div>
-      </div>`).join("")
-    : `<div class="alert-chip alert-info" style="margin-top:0;">当前模拟仓 <b>100% 空仓等待</b>（¥${Number(sp.cash || 100000).toLocaleString("zh-CN")} 现金），每个交易日 14:35 将用 <b>Gen ${activeGen}</b> 自主提示词决定买入或空仓。</div>`;
+        ${coHtml}
+      </div>`;
+    }).join("")
+    : `<div class="alert-chip alert-info" style="margin-top:0;">当前模拟仓 <b>100% 空仓等待</b>（¥${Number(sp.cash || 100000).toLocaleString("zh-CN")} 现金 · 纯沪深主板 60/00 · 万1.5不免五），每个交易日尾盘将用 <b>Gen ${activeGen}</b> 自主提示词决定买入并同步生成券商条件单参数。</div>`;
 
   // Executed trades
   $("simFeesBadge").textContent = `累计手续费 ${fmtYuan(st.total_fees || 0)}`;
