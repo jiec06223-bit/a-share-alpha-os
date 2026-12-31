@@ -262,6 +262,11 @@ def _score_live_candidates(strat: Dict[str, Any], portfolio: Dict[str, Any], mac
             ind_tag = be.INDUSTRY_MAP.get(sc["symbol"], "")
             if not ind_tag and sc["matched_sectors"]:
                 ind_tag = sc["matched_sectors"][0].split("(")[0]
+            ts_d = b.get("tushare") or {}
+            ts_b = ts_d.get("daily_basic") or {}
+            ts_q = ts_d.get("quality") or {}
+            ts_f = ts_d.get("forecast") or {}
+            ts_l = ts_d.get("lhb_inst") or {}
             return {
                 "symbol": sc["symbol"],
                 "code": sc["code"],
@@ -273,6 +278,12 @@ def _score_live_candidates(strat: Dict[str, Any], portfolio: Dict[str, Any], mac
                 "above_vwap": bool(q.get("above_vwap", True)),
                 "pm_slope_pct": m5_prof.get("pm_slope_pct", 0.0),
                 "intraday_trap": bool(m5_prof.get("intraday_trap", False)),
+                "dv_ttm": ts_b.get("dv_ttm", 0.0),
+                "roe": ts_q.get("roe"),
+                "ocfps": ts_q.get("ocfps"),
+                "forecast_type": ts_f.get("type", ""),
+                "lhb_inst_net_wan": ts_l.get("inst_net_wan"),
+                "upcoming_unlock_pct": max((float(u.get("float_ratio_pct") or 0) for u in (ts_d.get("upcoming_unlocks") or [])), default=0.0),
                 "change_pct": q["change_pct"],
                 "amount_yi": q["amount_yi"],
                 "turnover_rate": q["turnover_rate"],
