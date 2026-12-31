@@ -1,11 +1,17 @@
-/* ALPHA OS v5.0 — Institutional Quant Workstation Frontend */
+/* ALPHA OS v5.1 — Institutional Quant Workstation + AI Learning & Trade Audit */
 
 const APP = {
   overview: null,
   funnel: null,
   currentStock: null,
   currentSubTab: "industries",
-  currentResearchTab: "journal",
+  curveMode: "live",        // "live" | "evo3y"
+  homeTradeMode: "evo",     // "evo" | "live" (auto-picks "live" if live trades > 0)
+  homeTradeTouched: false,
+  reportKind: "daily",      // "daily" | "weekly"
+  kbTab: "falsified",       // "falsified" | "lessons" | "graduation"
+  evoTradeSource: "evo",    // "evo" | "live"
+  evoTradeFilter: "ALL",
   autoRefresh: true,
   countdown: 20,
   timerId: null,
@@ -19,6 +25,15 @@ const APP = {
     window.location.protocol === "file:"
   ),
   cloudSnap: null,
+};
+
+const EXIT_REASON_LABELS = {
+  TRAILING_STOP: { text: "移动止盈", cls: "badge-up" },
+  TAKE_PROFIT: { text: "目标止盈", cls: "badge-up" },
+  BREAKEVEN_STOP: { text: "保本出场", cls: "badge-gold" },
+  STOP_LOSS: { text: "刚性止损", cls: "badge-down" },
+  MAX_HOLD: { text: "到期换仓", cls: "badge-accent" },
+  MARKET_BREAK: { text: "大盘破位", cls: "badge-down" },
 };
 
 const $ = (id) => document.getElementById(id);
@@ -69,7 +84,7 @@ function showToast(msg) {
 }
 
 function renderMarkdownLite(mdText) {
-  if (!mdText) return `<div class="flat">暂无复盘报告</div>`;
+  if (!mdText) return `<div class="flat">暂无报告内容</div>`;
   const lines = String(mdText).split(/\r?\n/);
   const out = [];
   let inList = false;
@@ -189,7 +204,7 @@ async function ensureCloudSnapshot(forceReload = false) {
 
 async function refreshCloudBrowserLiveTicks() {
   if (!APP.isCloudStatic || !APP.cloudSnap) return;
-  const idxSyms = ["sh000001", "sz399001", "sz399006", "sh000300", "sh000852", "bj899050"];
+  const idxSyms = ["sh000001", "sz399001", "sh000300", "sh000852", "bj899050"];
   const posList = APP.cloudSnap.evolution?.sim_portfolio?.live_positions || [];
   const allSyms = Array.from(new Set([...idxSyms, ...posList.map((p) => p.symbol).filter(Boolean)]));
   const liveMap = await fetchBrowserTencentQuotes(allSyms);
@@ -237,6 +252,10 @@ async function handleCloudStaticGet(url) {
   if (p === "/api/evolution/journal") {
     const d = u.searchParams.get("date") || snap.evolution?.journals?.[0]?.date || "";
     return { ok: true, date: d, content: (snap.journal_contents || {})[d] || "暂无该日复盘报告" };
+  }
+  if (p === "/api/evolution/weekly") {
+    const id = u.searchParams.get("id") || snap.evolution?.weekly_reports?.[0]?.id || "";
+    return { ok: true, id, content: (snap.weekly_contents || {})[id] || "暂无周度体检报告" };
   }
   if (p === "/api/search") {
     const q = (u.searchParams.get("q") || "").trim().toLowerCase();
@@ -352,7 +371,10 @@ window.switchTab = function (tabName) {
   document.querySelectorAll(".tab-panel").forEach((sec) => sec.classList.toggle("active", sec.id === `tab-${tabName}`));
   if (tabName === "autoevo") {
     if (!APP.evoData) loadAutoEvolution(true);
-    else setTimeout(() => drawLiveEquityChart(-1), 25);
+    else setTimeout(() => drawActiveEquityChart(-1), 25);
+  }
+  if (tabName === "learning" && !APP.evoData) {
+    loadAutoEvolution(true);
   }
   if (tabName === "stock" && !APP.currentStock) {
     const def =
@@ -368,7 +390,7 @@ window.switchTab = function (tabName) {
 };
 
 // =========================================================================
-// Top Command Tape & Market Desk (View 2)
+// Top Command Tape & Market Desk (View 3)
 // =========================================================================
 async function loadOverview(silent = false) {
   try {
@@ -411,8 +433,8 @@ function renderTopTicker(data) {
     sessionEl.textContent = (!hasTime && tm) ? `${clean} ${tm}` : clean;
   }
 
-  const keep = ["sh000001", "sz399001", "sh000300", "sh000852"];
-  const shortName = { sh000001: "上证", sz399001: "深成", sh000300: "沪深300", sh000852: "中证1000" };
+  const keep = ["sh000001", "sz399001", "sh000300"];
+  const shortName = { sh000001: "上证", sz399001: "深成", sh000300: "沪深300" };
   const all = idxD.indices || [];
   const list = keep.map((s) => all.find((x) => x.symbol === s)).filter(Boolean);
   const items = [
@@ -420,7 +442,7 @@ function renderTopTicker(data) {
       <span class="tape-lbl">成交</span>
       <span class="tape-px mono gold">${fmtNum(idxD.total_amount_yi, 0)}亿</span>
     </div>`,
-    ...(list.length ? list : all.slice(0, 4)).map((x) => `
+    ...(list.length ? list : all.slice(0, 3)).map((x) => `
       <div class="tape-item">
         <span class="tape-lbl">${shortName[x.symbol] || x.name}</span>
         <span class="tape-px mono">${fmtNum(x.price)}</span>
@@ -428,7 +450,7 @@ function renderTopTicker(data) {
       </div>`),
   ];
   if (idxD.hk_tech_chg !== undefined && Math.abs(Number(idxD.hk_tech_chg || 0)) > 0.0001) {
-    items.push(`<div class="tape-item"><span class="tape-lbl">恒生科技</span><span class="tape-chg mono ${chgClass(idxD.hk_tech_chg)}">${fmtPct(idxD.hk_tech_chg)}</span></div>`);
+    items.push(`<div class="tape-item"><span class="tape-lbl">恒科</span><span class="tape-chg mono ${chgClass(idxD.hk_tech_chg)}">${fmtPct(idxD.hk_tech_chg)}</span></div>`);
   }
   if ($("indicesStrip")) $("indicesStrip").innerHTML = items.join("");
 }
@@ -464,8 +486,7 @@ function renderDailyVerdictBanner(gate, funnel) {
   `;
 
   const area = $("verdictPicksArea");
-  const buys = funnel.buy_picks || [];
-  const watches = funnel.watchlist || [];
+  const buys = funnel.buy_picks || [], watches = funnel.watchlist || [];
   let html = "";
 
   if (buys.length) {
@@ -499,8 +520,7 @@ function renderDailyVerdictBanner(gate, funnel) {
           <span class="mono gold" style="font-weight:600;">${w.alpha_score}分 · <span class="${chgClass(w.change_pct)}">${fmtPct(w.change_pct)}</span></span>
         </div>
         <div class="mono" style="font-size:11px;color:var(--text-3);margin-top:5px;">
-          回踩低吸 <b class="accent">${w.ideal_entry_lo}~${w.ideal_entry_hi}</b> · BIAS5 ${fmtPct(w.bias5)}
-          ${w.mine_count > 0 ? ` · <span class="up">排雷:${w.mines_brief?.[0] || "谨慎"}</span>` : ""}
+          回踩 <b class="accent">${w.ideal_entry_lo}~${w.ideal_entry_hi}</b> · BIAS5 ${fmtPct(w.bias5)}
         </div>
       </div>`).join("") + `</div>`;
   }
@@ -694,9 +714,10 @@ function updateQuickChipsFromLive(data) {
 }
 
 // =========================================================================
-// View 3: Security Terminal (TradingView K-Line + Level-2 Depth Bars)
+// View 4: Security Terminal (TradingView K-Line + Level-2 Depth Bars)
 // =========================================================================
 window.jumpToStock = function (symbol) {
+  if (!symbol) return;
   switchTab("stock");
   loadStockAnalysis(symbol);
 };
@@ -748,7 +769,6 @@ function renderStockAnalysis(a) {
     <div class="kv-cell"><div class="kv-lbl">10日 / 30日涨幅</div><div class="kv-val mono ${redWarn ? "up" : ""}">${fmtPct(t.pct_10d)} / ${fmtPct(t.pct_30d)}</div></div>
   `;
 
-  // Level-2 Order Book with Volume Depth Bars
   $("weibiBadge").textContent = `委比 ${q.weibi >= 0 ? "+" : ""}${q.weibi}% · 外盘 ${q.active_buy_ratio}%`;
   $("weibiBadge").className = `badge mono ${q.weibi >= 0 ? "badge-up" : "badge-down"}`;
   const allVols = [...(q.asks || []), ...(q.bids || [])].map((x) => Number(x.vol || 0));
@@ -774,7 +794,6 @@ function renderStockAnalysis(a) {
   }
   $("moneyflowDetailBox").innerHTML = mfHtml || `<div class="kv-cell"><div class="kv-lbl">内外盘对比</div><div class="mono">外盘 ${Math.round(q.outer_vol)}手 / 内盘 ${Math.round(q.inner_vol)}手</div></div>`;
 
-  // Radar & Minefield Audit
   renderFactorRadarSvg(a.factors);
   if (a.mines && a.mines.length) {
     $("mineBadge").textContent = `触发 ${a.mines.length} 项排雷 (-${a.mine_penalty})`;
@@ -872,7 +891,6 @@ function drawKlineCanvas(hoverIdx = -1, hoverY = -1) {
   const pOf = (y) => maxP - ((y - padT) / priceH) * (maxP - minP);
   const stepX = plotW / bars.length, barW = Math.max(2, Math.min(10, stepX * 0.62));
 
-  // Price & volume pane separator + grid
   ctx.strokeStyle = "rgba(255,255,255,0.045)"; ctx.lineWidth = 1;
   ctx.font = "10px JetBrains Mono, Consolas, monospace"; ctx.fillStyle = "#64748b";
   for (let i = 0; i <= 4; i++) {
@@ -884,7 +902,6 @@ function drawKlineCanvas(hoverIdx = -1, hoverY = -1) {
   ctx.beginPath(); ctx.moveTo(padL, volTop - 4); ctx.lineTo(W - padR, volTop - 4); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(W - padR, padT); ctx.lineTo(W - padR, H - padB); ctx.stroke();
 
-  // Candles & volume
   bars.forEach((b, i) => {
     const cx = padL + i * stepX + stepX / 2, isUp = b.close >= b.open;
     const col = isUp ? "#f43f5e" : "#10b981";
@@ -905,7 +922,6 @@ function drawKlineCanvas(hoverIdx = -1, hoverY = -1) {
   };
   drawMA("ma5", "#d9a441"); drawMA("ma10", "#38bdf8"); drawMA("ma20", "#a78bfa");
 
-  // Tactical lines with RIGHT-GUTTER tags (NEVER overlapping candles!)
   const drawRightTagLine = (price, col, prefix) => {
     const y = yOf(price);
     if (y < padT || y > padT + priceH) return;
@@ -926,13 +942,11 @@ function drawKlineCanvas(hoverIdx = -1, hoverY = -1) {
     drawRightTagLine(st.plan.stop_loss, "#10b981", "损 ");
   }
 
-  // X dates
   ctx.fillStyle = "#64748b"; ctx.font = "10px JetBrains Mono, Consolas, monospace";
   [0, Math.floor(bars.length / 3), Math.floor((bars.length * 2) / 3), bars.length - 1].forEach((idx) => {
     if (bars[idx]) ctx.fillText(bars[idx].date.slice(5), Math.min(W - padR - 36, padL + idx * stepX), H - 6);
   });
 
-  // Full TradingView Crosshair
   if (hoverIdx >= 0 && hoverIdx < bars.length) {
     const b = bars[hoverIdx], cx = padL + hoverIdx * stepX + stepX / 2;
     ctx.save();
@@ -952,23 +966,53 @@ function drawKlineCanvas(hoverIdx = -1, hoverY = -1) {
 }
 
 // =========================================================================
-// View 1: Institutional Portfolio & Quant Risk Desk
+// View 1 & View 2: Portfolio, Daily NAV Ledger, Learning Center & 167 Trades
 // =========================================================================
 async function loadAutoEvolution(silent = true) {
   try {
     const data = await apiGet("/api/evolution");
     APP.evoData = data;
     renderAutoEvoTab(data);
-    if (!silent) showToast("实盘组合与策略数据已刷新");
+    renderLearningCenter(data);
+    if (!silent) showToast("模拟盘数据、每日学习成果与进化成交已刷新");
   } catch (err) {
     console.error(err);
-    if (!silent) showToast("加载组合数据失败: " + err.message);
+    if (!silent) showToast("加载进化数据失败: " + err.message);
   }
 }
 
-function drawLiveEquityChart(hoverIdx = -1) {
-  const canvas = $("liveCurveCanvas"), st = APP.liveChartState;
-  const tip = $("liveCurveTooltip");
+function buildActiveChartState() {
+  const data = APP.evoData;
+  if (!data) return null;
+  if (APP.curveMode === "evo3y" && data.evo_trades_history?.equity_curve?.length) {
+    const eth = data.evo_trades_history;
+    const c = eth.equity_curve;
+    $("liveSimBadge").textContent = `${eth.test_start} ~ ${eth.test_end} · ${eth.test_days}日 · ${eth.trade_count}笔`;
+    return {
+      labels: c.map((x) => x.date),
+      series: [
+        { label: `Gen ${eth.gen_id} 三年实证 (${fmtPct(eth.total_return_pct)})`, data: c.map((x) => x.cum_return_pct), color: "#f43f5e", width: 2.1, areaTop: "rgba(244, 63, 94, 0.18)" },
+        { label: `沪深300 (${fmtPct(eth.hs300_return_pct)})`, data: c.map((x) => x.hs300_cum_pct), color: "#38bdf8", width: 1.4 },
+      ],
+    };
+  }
+  const sp = data.sim_portfolio || {};
+  const liveCurve = sp.equity_curve || [];
+  const hsLivePct = liveCurve.length ? liveCurve[liveCurve.length - 1].hs300_cum_pct : 0;
+  $("liveSimBadge").textContent = `起投 ${sp.start_date || "--"} · ${liveCurve.length} 交易日`;
+  return {
+    labels: liveCurve.map((c) => c.date),
+    series: [
+      { label: `AI 模拟组合 (${fmtPct(sp.live_cum_return_pct)})`, data: liveCurve.map((c) => c.cum_return_pct), color: "#d9a441", width: 2.2, areaTop: "rgba(217, 164, 65, 0.22)" },
+      { label: `沪深300 (${fmtPct(hsLivePct)})`, data: liveCurve.map((c) => c.hs300_cum_pct), color: "#38bdf8", width: 1.5 },
+    ],
+  };
+}
+
+function drawActiveEquityChart(hoverIdx = -1) {
+  const st = buildActiveChartState();
+  APP.liveChartState = st;
+  const canvas = $("liveCurveCanvas"), tip = $("liveCurveTooltip");
   if (!canvas || !st) return;
   const rect = canvas.parentElement.getBoundingClientRect();
   if (rect.width < 60 || rect.height < 60) return;
@@ -992,18 +1036,17 @@ function drawLiveEquityChart(hoverIdx = -1) {
   if (minV === maxV) { minV -= 1.5; maxV += 1.5; }
   const span = maxV - minV; minV -= span * 0.14; maxV += span * 0.18;
 
-  const padL = 16, padR = 64, padT = 26, padB = 24;
+  const padL = 16, padR = 66, padT = 26, padB = 24;
   const plotW = W - padL - padR, plotH = H - padT - padB;
   const yOf = (v) => padT + ((maxV - v) / (maxV - minV)) * plotH;
   const xOf = (i) => padL + (labels.length === 1 ? plotW / 2 : (i / (labels.length - 1)) * plotW);
 
-  // Grid + right Y-axis
   ctx.strokeStyle = "rgba(255,255,255,0.045)"; ctx.lineWidth = 1;
   ctx.font = "10px JetBrains Mono, Consolas, monospace"; ctx.fillStyle = "#64748b";
   for (let i = 0; i <= 4; i++) {
     const v = maxV - ((maxV - minV) * i) / 4, y = yOf(v);
     ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
-    ctx.fillText(`${v >= 0 ? "+" : ""}${v.toFixed(2)}%`, W - padR + 6, y + 3);
+    ctx.fillText(`${v >= 0 ? "+" : ""}${v.toFixed(1)}%`, W - padR + 6, y + 3);
   }
   ctx.strokeStyle = "rgba(255,255,255,0.07)";
   ctx.beginPath(); ctx.moveTo(W - padR, padT); ctx.lineTo(W - padR, H - padB); ctx.stroke();
@@ -1014,11 +1057,10 @@ function drawLiveEquityChart(hoverIdx = -1) {
     ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke(); ctx.restore();
   }
 
-  // Primary area gradient
   if (series[0] && labels.length >= 2) {
     const grad = ctx.createLinearGradient(0, padT, 0, padT + plotH);
-    grad.addColorStop(0, "rgba(217, 164, 65, 0.22)");
-    grad.addColorStop(1, "rgba(217, 164, 65, 0.0)");
+    grad.addColorStop(0, series[0].areaTop || "rgba(217, 164, 65, 0.22)");
+    grad.addColorStop(1, "rgba(0, 0, 0, 0.0)");
     ctx.beginPath();
     series[0].data.forEach((v, i) => { const x = xOf(i), y = yOf(v); if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); });
     ctx.lineTo(xOf(labels.length - 1), padT + plotH);
@@ -1026,7 +1068,6 @@ function drawLiveEquityChart(hoverIdx = -1) {
     ctx.closePath(); ctx.fillStyle = grad; ctx.fill();
   }
 
-  // Legend + Lines + Right-Axis Callout Pills
   let lx = padL;
   series.forEach((s) => {
     ctx.strokeStyle = s.color; ctx.lineWidth = s.width || 2;
@@ -1038,37 +1079,34 @@ function drawLiveEquityChart(hoverIdx = -1) {
     ctx.fillStyle = s.color;
     ctx.beginPath(); ctx.arc(xOf(lastI), ly, 3.2, 0, Math.PI * 2); ctx.fill();
 
-    // Right axis live tag
     ctx.fillStyle = s.color;
     ctx.fillRect(W - padR + 2, ly - 8, padR - 5, 16);
     ctx.fillStyle = "#07090e";
     ctx.font = "bold 9.5px JetBrains Mono, Consolas, monospace";
-    ctx.fillText(`${lastV >= 0 ? "+" : ""}${lastV.toFixed(2)}%`, W - padR + 5, ly + 3);
+    ctx.fillText(`${lastV >= 0 ? "+" : ""}${lastV.toFixed(1)}%`, W - padR + 5, ly + 3);
 
-    // Legend
     ctx.fillStyle = s.color;
     ctx.font = "11px Inter, PingFang SC, sans-serif";
     const lg = `● ${s.label}`;
     ctx.fillText(lg, lx, 15);
-    lx += ctx.measureText(lg).width + 18;
+    lx += ctx.measureText(lg).width + 16;
   });
 
-  // X dates
   ctx.fillStyle = "#64748b"; ctx.font = "10px JetBrains Mono, Consolas, monospace";
-  const idxs = labels.length <= 3 ? labels.map((_, i) => i) : [0, Math.floor(labels.length / 2), labels.length - 1];
+  const idxs = labels.length <= 3 ? labels.map((_, i) => i) : [0, Math.floor(labels.length / 3), Math.floor((labels.length * 2) / 3), labels.length - 1];
   idxs.forEach((i) => {
     const x = xOf(i);
-    ctx.fillText(String(labels[i]).slice(5), Math.max(padL, Math.min(W - padR - 36, x - 14)), H - 6);
+    const lbl = labels.length > 60 ? String(labels[i]).slice(2, 7) : String(labels[i]).slice(5);
+    ctx.fillText(lbl, Math.max(padL, Math.min(W - padR - 36, x - 14)), H - 6);
   });
 
-  // Hover Crosshair + Floating Tooltip
   if (hoverIdx >= 0 && hoverIdx < labels.length) {
     const hx = xOf(hoverIdx);
     ctx.save(); ctx.setLineDash([3, 3]); ctx.strokeStyle = "rgba(255,255,255,0.28)";
     ctx.beginPath(); ctx.moveTo(hx, padT); ctx.lineTo(hx, H - padB); ctx.stroke(); ctx.restore();
     series.forEach((s) => {
       ctx.fillStyle = s.color;
-      ctx.beginPath(); ctx.arc(hx, yOf(s.data[hoverIdx]), 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.arc(hx, yOf(s.data[hoverIdx]), 4.2, 0, Math.PI * 2); ctx.fill();
     });
     if (tip) {
       const pVal = series[0].data[hoverIdx], hVal = series[1]?.data[hoverIdx] ?? 0;
@@ -1076,7 +1114,7 @@ function drawLiveEquityChart(hoverIdx = -1) {
       tip.style.display = "block";
       tip.innerHTML = `
         <div style="color:var(--text-3);margin-bottom:2px;">${labels[hoverIdx]}</div>
-        <div>组合 <b class="gold">${fmtPct(pVal)}</b> · 沪深300 <b class="accent">${fmtPct(hVal)}</b></div>
+        <div>策略 <b class="gold">${fmtPct(pVal)}</b> · 沪深300 <b class="accent">${fmtPct(hVal)}</b></div>
         <div>超额 Alpha <b class="${chgClass(alpha)}">${fmtPct(alpha)}</b></div>
       `;
     }
@@ -1086,8 +1124,7 @@ function drawLiveEquityChart(hoverIdx = -1) {
 }
 
 function renderSystemTelemetry(llmStatus) {
-  const globalBox = $("globalBillingAlert");
-  const sideBox = $("sideTelemetryList");
+  const globalBox = $("globalBillingAlert"), sideBox = $("sideTelemetryList");
   const ts = llmStatus?.tushare_status || APP.cloudSnap?.tushare_status;
   const alerts = llmStatus?.billing_alerts || [];
 
@@ -1135,6 +1172,60 @@ window.copyConditionalOrder = async function (idx) {
   }
 };
 
+function renderEvoTradesTable(headId, bodyId, mode, filter = "ALL", maxRows = 200) {
+  const data = APP.evoData;
+  const head = $(headId), body = $(bodyId);
+  if (!data || !head || !body) return;
+
+  if (mode === "live") {
+    const trades = data.sim_portfolio?.trades || [];
+    head.innerHTML = `<tr><th>日期 / 版本</th><th>方向</th><th>证券</th><th class="num-col">成交价 × 股数</th><th class="num-col">费用</th><th class="num-col">已实现盈亏</th><th>执行归因</th></tr>`;
+    body.innerHTML = trades.length
+      ? trades.map((t) => `
+        <tr>
+          <td class="mono" style="font-size:11px;">${t.date} <span class="gold">G${t.gen_id}</span></td>
+          <td><span class="badge ${t.side === "BUY" ? "badge-up" : "badge-down"}" style="font-size:10px;">${t.side === "BUY" ? "买入" : "卖出"}</span></td>
+          <td><span class="clickable" onclick="jumpToStock('${t.symbol || ""}')">${t.name}</span> <span class="mono" style="font-size:10.5px;color:var(--text-3);">${t.code}</span></td>
+          <td class="num-col mono">${t.price} × ${t.shares}</td>
+          <td class="num-col mono">${fmtYuan(t.fee_total)}</td>
+          <td class="num-col mono ${t.side === "SELL" ? chgClass(t.realized_pnl) : "flat"}">${t.side === "SELL" ? `${fmtYuan(t.realized_pnl)} (${fmtPct(t.realized_pct)})` : "--"}</td>
+          <td style="font-size:11.5px;color:var(--text-2);max-width:220px;">${t.reason || ""}</td>
+        </tr>`).join("")
+      : `<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:24px;">实盘模拟盘当前严守门控 100% 空仓（0 笔成交 · 已避开冰点/高潮波动）；点击左侧「自进化验证成交」可审阅 Gen ${data.active_gen} 全部历史实战明细</td></tr>`;
+    return;
+  }
+
+  // Self-Evolution Verified Closed Trades (Gen 12 3-year 167 trades!)
+  const eth = data.evo_trades_history;
+  const rawTrades = eth?.trades || [];
+  let filtered = rawTrades;
+  if (filter === "WIN") filtered = rawTrades.filter((x) => Number(x.pnl) > 0);
+  else if (filter === "LOSS") filtered = rawTrades.filter((x) => Number(x.pnl) <= 0);
+  else if (filter !== "ALL") filtered = rawTrades.filter((x) => x.exit_reason === filter);
+
+  head.innerHTML = `<tr><th>买入 → 卖出日</th><th>证券 (点击诊断)</th><th class="num-col">买入 → 卖出价</th><th class="num-col">股数</th><th class="num-col">持股</th><th class="num-col">收益率</th><th class="num-col">净盈亏 (含税费)</th><th>出场机制</th></tr>`;
+  if (!filtered.length) {
+    body.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--text-3);padding:22px;">当前筛选条件下无成交记录</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = filtered.slice(0, maxRows).map((t) => {
+    const code = String(t.symbol || "").slice(2);
+    const er = EXIT_REASON_LABELS[t.exit_reason] || { text: t.exit_reason || "--", cls: "" };
+    return `
+      <tr>
+        <td class="mono" style="font-size:11px;white-space:nowrap;">${t.buy_date} <span style="color:var(--text-3);">→</span> ${t.sell_date}</td>
+        <td><span class="clickable" onclick="jumpToStock('${t.symbol}')">${t.name}</span> <span class="mono" style="font-size:10.5px;color:var(--text-3);">${code}</span></td>
+        <td class="num-col mono">${fmtNum(t.buy_price)} → ${fmtNum(t.sell_price)}</td>
+        <td class="num-col mono">${t.shares}</td>
+        <td class="num-col mono">${t.hold_days}日</td>
+        <td class="num-col mono ${chgClass(t.ret_pct)}" style="font-weight:700;">${fmtPct(t.ret_pct)}</td>
+        <td class="num-col mono ${chgClass(t.pnl)}" style="font-weight:600;">${t.pnl >= 0 ? "+" : ""}${fmtYuan(t.pnl)}</td>
+        <td><span class="badge ${er.cls}" style="font-size:10px;">${er.text}</span></td>
+      </tr>`;
+  }).join("");
+}
+
 function renderAutoEvoTab(data) {
   const sp = data.sim_portfolio || {}, st = sp.stats || {};
   const activeGen = data.active_gen || 12;
@@ -1142,15 +1233,14 @@ function renderAutoEvoTab(data) {
   const activeGenMeta = gens.find((g) => Number(g.gen_id) === Number(activeGen)) || gens[0];
   const am = activeGenMeta?.metrics || {};
   const strat = data.active_strategy || {};
+  const eth = data.evo_trades_history;
 
-  // Update Sidebar Spec Sheet
   if ($("versionBadge")) $("versionBadge").textContent = `GEN ${activeGen}`;
   const cleanStyle = String(strat.style_name || "主板低波双擎跨牛熊复利").replace(/\(.*?\)/g, "").trim();
   if ($("sideStrategyName")) $("sideStrategyName").textContent = cleanStyle;
   if ($("sideSlotRule")) $("sideSlotRule").textContent = `${strat.max_positions || 3} × ${strat.single_pos_pct || 32}% 互斥`;
   renderSystemTelemetry(data.llm_status || APP.cloudSnap?.llm_status || null);
 
-  // Unified Architectural KPI Header
   const liveCurve = sp.equity_curve || [];
   const hsLivePct = liveCurve.length ? liveCurve[liveCurve.length - 1].hs300_cum_pct : 0;
   const eq = Number(sp.total_equity || sp.cash || 100000);
@@ -1159,11 +1249,11 @@ function renderAutoEvoTab(data) {
   const maxPosN = strat.max_positions || 3;
 
   const has3Y = am && am.alpha_vs_hs300_pct !== undefined;
-  const alpha3Y = has3Y ? am.alpha_vs_hs300_pct : data.backtest_summary?.champion_alpha_pct;
-  const ret3Y = has3Y ? am.total_return_pct : data.backtest_summary?.champion_return_pct;
-  const wr3Y = has3Y ? am.win_rate_pct : data.backtest_summary?.champion_win_rate_pct;
-  const dd3Y = has3Y ? am.max_drawdown_pct : data.backtest_summary?.champion_max_dd_pct;
-  const days3Y = has3Y ? am.test_days : data.backtest_summary?.test_days;
+  const alpha3Y = has3Y ? am.alpha_vs_hs300_pct : eth?.alpha_vs_hs300_pct;
+  const ret3Y = has3Y ? am.total_return_pct : eth?.total_return_pct;
+  const wr3Y = has3Y ? am.win_rate_pct : eth?.win_rate_pct;
+  const dd3Y = has3Y ? am.max_drawdown_pct : eth?.max_drawdown_pct;
+  const days3Y = has3Y ? am.test_days : eth?.test_days;
 
   $("autoEvoKpiStrip").innerHTML = `
     <div class="arch-kpi arch-kpi-hero">
@@ -1183,7 +1273,7 @@ function renderAutoEvoTab(data) {
     <div class="arch-kpi">
       <div class="ak-lbl">实盘胜率 / 盈亏比</div>
       <div class="ak-val mono">${st.closed_trades ? `${st.win_rate_pct}%` : "待首单"}</div>
-      <div class="ak-sub mono">已平仓 ${st.closed_trades || 0} 笔 · PF ${st.profit_factor || "--"}</div>
+      <div class="ak-sub mono">平仓 ${st.closed_trades || 0} 笔 · 省 ${fmtYuan(st.avoided_loss_yuan || 0)}</div>
     </div>
     <div class="arch-kpi">
       <div class="ak-lbl">${(days3Y || 0) > 250 ? `3年实证超额 (${days3Y}日)` : "历史验证超额"}</div>
@@ -1197,16 +1287,7 @@ function renderAutoEvoTab(data) {
     </div>
   `;
 
-  // Interactive Equity Curve State + Footer Strip
-  $("liveSimBadge").textContent = `起投 ${sp.start_date || "--"} · ${liveCurve.length} 交易日`;
-  APP.liveChartState = {
-    labels: liveCurve.map((c) => c.date),
-    series: [
-      { label: `AI 模拟组合 (${fmtPct(sp.live_cum_return_pct)})`, data: liveCurve.map((c) => c.cum_return_pct), color: "#d9a441", width: 2.2 },
-      { label: `沪深300 (${fmtPct(hsLivePct)})`, data: liveCurve.map((c) => c.hs300_cum_pct), color: "#38bdf8", width: 1.5 },
-    ],
-  };
-  setTimeout(() => drawLiveEquityChart(-1), 25);
+  setTimeout(() => drawActiveEquityChart(-1), 25);
 
   $("portfolioFootStrip").innerHTML = `
     <span>空仓规避估算 <b class="down">${fmtYuan(st.avoided_loss_yuan || 0)}</b></span>
@@ -1215,7 +1296,7 @@ function renderAutoEvoTab(data) {
     <span>毕业达标 <b class="gold">${(data.graduation_readiness?.checks || []).filter((c) => c.passed).length} / ${(data.graduation_readiness?.checks || []).length || 6}</b></span>
   `;
 
-  // Holdings & Broker Conditional Orders OR Execution Schedule
+  // Holdings & Conditional Orders
   $("posCountPill").textContent = `${lpos.length} / ${maxPosN} 持仓`;
   $("simOpenPosList").innerHTML = lpos.length
     ? lpos.map((p, idx) => {
@@ -1267,28 +1348,31 @@ function renderAutoEvoTab(data) {
         </div>
       </div>`;
 
-  // Execution Blotter
-  $("simFeesBadge").textContent = `累计费用 ${fmtYuan(st.total_fees || 0)}`;
-  const trades = sp.trades || [];
-  $("simTradesBody").innerHTML = trades.length
-    ? trades.map((t) => `
+  // Daily Simulation NAV Ledger Table (newest-first!)
+  $("navDaysBadge").textContent = `${liveCurve.length} 个交易日`;
+  const navRows = [...liveCurve].reverse();
+  $("dailyNavLedgerBody").innerHTML = navRows.length
+    ? navRows.map((pt) => `
       <tr>
-        <td class="mono" style="font-size:11px;">${t.date} <span class="gold">G${t.gen_id}</span></td>
-        <td><span class="badge ${t.side === "BUY" ? "badge-up" : "badge-down"}" style="font-size:10px;">${t.side === "BUY" ? "BUY" : "SELL"}</span></td>
-        <td><span class="clickable" onclick="jumpToStock('${t.symbol || ""}')">${t.name}</span> <span class="mono" style="font-size:10.5px;color:var(--text-3);">${t.code}</span></td>
-        <td class="num-col mono">${t.price} × ${t.shares}</td>
-        <td class="num-col mono">${fmtYuan(t.fee_total)}</td>
-        <td class="num-col mono ${t.side === "SELL" ? chgClass(t.realized_pnl) : "flat"}">${t.side === "SELL" ? `${fmtYuan(t.realized_pnl)} (${fmtPct(t.realized_pct)})` : "--"}</td>
-        <td style="font-size:11.5px;color:var(--text-2);max-width:210px;">${t.reason || ""}</td>
+        <td class="mono" style="font-weight:600;white-space:nowrap;">${pt.date}</td>
+        <td><span class="badge badge-gold mono" style="font-size:10px;padding:0 5px;">Gen ${pt.active_gen || activeGen}</span></td>
+        <td class="num-col mono" style="font-weight:600;">${fmtYuan(pt.equity, 2)}</td>
+        <td class="num-col mono">${fmtYuan(pt.cash, 0)}</td>
+        <td class="num-col mono">${fmtYuan(pt.holdings_val || 0, 0)}</td>
+        <td class="num-col mono ${chgClass(pt.cum_return_pct)}" style="font-weight:600;">${fmtPct(pt.cum_return_pct)}</td>
+        <td class="num-col mono ${chgClass(pt.hs300_cum_pct)}">${fmtPct(pt.hs300_cum_pct)}</td>
+        <td style="font-size:11.5px;color:var(--text-2);white-space:nowrap;">${pt.action_summary || "--"}</td>
       </tr>`).join("")
-    : `<tr><td colspan="7" style="text-align:center;color:var(--text-3);padding:24px;">暂无成交记录 · 下一个交易日尾盘满足 Gen ${activeGen} 主板低波门槛后自动建仓</td></tr>`;
+    : `<tr><td colspan="8" style="text-align:center;color:var(--text-3);padding:18px;">暂无每日模拟净值记录</td></tr>`;
 
-  // Shadow Audit Stack
+  // Shadow Audit with Per-Stock Verification Pills
   $("shadowStatsBadge").textContent = `避险 ${st.avoided_drop_hits || 0} / 踏空 ${st.missed_rally_hits || 0}`;
   const sw = sp.shadow_watch || [];
   $("shadowList").innerHTML = sw.length
     ? sw.map((x) => {
-      const cands = (x.candidates || []).map((c) => `${c.name}(${c.code})`).join(" · ");
+      const pills = (x.cand_results && x.cand_results.length)
+        ? x.cand_results.map((c) => `<span class="cand-pill mono">${c.name} <b class="${chgClass(c.chg_pct)}">${fmtPct(c.chg_pct)}</b></span>`).join("")
+        : (x.candidates || []).map((c) => `<span class="cand-pill mono clickable" onclick="jumpToStock('${c.symbol}')">${c.name} ${fmtNum(c.price)}</span>`).join("");
       return `
         <div class="audit-item">
           <div class="audit-head">
@@ -1298,12 +1382,127 @@ function renderAutoEvoTab(data) {
             </span>
           </div>
           <div style="color:var(--text-2);">${String(x.evaluated ? x.detail : x.reason).replace(/[🔴🟡🟢]/g, "").trim()}</div>
-          ${cands ? `<div class="mono" style="font-size:10.5px;color:var(--text-3);margin-top:4px;">观测：${cands}</div>` : ""}
+          ${pills ? `<div class="cand-pills">${pills}</div>` : ""}
         </div>`;
     }).join("")
     : `<div class="notice">暂无影子空仓记录</div>`;
 
-  // Research Tab B: Quantitative Strategy Version Audit Table (NO Prompt Studio!)
+  // Home Dual-Track Trade Blotter
+  const liveCount = (sp.trades || []).length;
+  const evoCount = (eth?.trades || []).length;
+  if (!APP.homeTradeTouched) {
+    APP.homeTradeMode = liveCount > 0 ? "live" : "evo";
+    document.querySelectorAll("#homeTradeTabs .seg-tab").forEach((b) => b.classList.toggle("active", b.dataset.htrade === APP.homeTradeMode));
+  }
+  if ($("homeEvoCnt")) $("homeEvoCnt").textContent = `(${evoCount})`;
+  if ($("homeLiveCnt")) $("homeLiveCnt").textContent = `(${liveCount})`;
+  $("simFeesBadge").textContent = APP.homeTradeMode === "evo"
+    ? `3年真实税费 ${fmtYuan(eth?.total_fees || 0)}`
+    : `实盘累计费用 ${fmtYuan(st.total_fees || 0)}`;
+  renderEvoTradesTable("homeTradesHead", "homeTradesBody", APP.homeTradeMode, "ALL", 25);
+}
+
+function renderLearningCenter(data) {
+  const activeGen = data.active_gen || 12;
+  const gens = data.generations || [];
+  const kb = data.knowledge_base || {};
+  const falsified = kb.falsified_hypotheses || [];
+  const eth = data.evo_trades_history || {};
+  const journals = data.journals || [];
+  const weeklies = data.weekly_reports || [];
+  const totalLessons = gens.reduce((acc, g) => acc + (g.lessons || []).length, 0);
+
+  // 4-Col Architectural Learning Strip
+  const rb = eth.regime_breakdown || {};
+  const bullR = rb.bull?.cum_ret_pct, sideR = rb.sideways?.cum_ret_pct, bearR = rb.bear?.cum_ret_pct;
+  $("learningKpiStrip").innerHTML = `
+    <div class="arch-kpi arch-kpi-hero">
+      <div class="ak-lbl">每日学习同步</div>
+      <div class="ak-val mono gold" style="font-size:21px;">${journals[0]?.date || "--"}</div>
+      <div class="ak-sub mono">${journals.length} 篇日记 · ${weeklies.length} 份周报 · Gen ${activeGen}</div>
+    </div>
+    <div class="arch-kpi">
+      <div class="ak-lbl">AI 进化知识库</div>
+      <div class="ak-val mono" style="font-size:19px;">${falsified.length} 证伪 / ${totalLessons} 经验</div>
+      <div class="ak-sub mono">实证记忆红线 · 永不重犯同类错</div>
+    </div>
+    <div class="arch-kpi">
+      <div class="ak-lbl">自进化实证成交 (Gen ${eth.gen_id || activeGen})</div>
+      <div class="ak-val mono up" style="font-size:19px;">${eth.trade_count || 0}笔 · 胜${eth.win_rate_pct ?? "--"}%</div>
+      <div class="ak-sub mono">3年 ${fmtPct(eth.total_return_pct)} · PF ${eth.profit_factor ?? "--"} · DD ${Number(eth.max_drawdown_pct || 0).toFixed(1)}%</div>
+    </div>
+    <div class="arch-kpi">
+      <div class="ak-lbl">跨牛熊收益归因</div>
+      <div class="ak-val mono" style="font-size:17px;">
+        <span class="up">牛 ${bullR !== undefined ? `${bullR >= 0 ? "+" : ""}${Number(bullR).toFixed(1)}%` : "--"}</span>
+        <span class="flat" style="font-size:12px;"> / </span>
+        <span class="down">熊 ${bearR !== undefined ? `${Number(bearR).toFixed(1)}%` : "--"}</span>
+      </div>
+      <div class="ak-sub mono">震荡 ${sideR !== undefined ? `${Number(sideR).toFixed(1)}%` : "--"} · 均盈${Number(eth.avg_win_pct || 0).toFixed(1)}% / 亏${Number(eth.avg_loss_pct || 0).toFixed(1)}%</div>
+    </div>
+  `;
+
+  // Knowledge Base Tab 1: Falsified Hypotheses
+  $("falsifiedList").innerHTML = falsified.length
+    ? falsified.map((f) => `
+      <div class="kb-card">
+        <div class="kb-head">
+          <span class="badge badge-up" style="font-size:10px;">实证证伪 · 永久禁用</span>
+          <span class="mono" style="font-size:10.5px;color:var(--text-3);">${f.date || ""}</span>
+        </div>
+        <div class="kb-title">${escHtml(f.hypothesis)}</div>
+        <div class="kb-desc">${escHtml(f.why_rejected)}</div>
+      </div>`).join("")
+    : `<div class="notice">暂无已证伪记录</div>`;
+
+  // Knowledge Base Tab 2: Lessons Learned by Generation
+  const gensWithLessons = gens.filter((g) => (g.lessons || []).length || (g.mutations || []).length);
+  $("lessonsTimeline").innerHTML = gensWithLessons.map((g) => `
+    <div class="kb-card kb-card-gold">
+      <div class="kb-head">
+        <span><b class="mono gold">Gen ${g.gen_id}</b> · <b style="font-size:12px;">${escHtml(g.style_name || "")}</b></span>
+        <span class="mono" style="font-size:10.5px;color:var(--text-3);">${g.date_label || ""}</span>
+      </div>
+      ${(g.mutations || []).length ? `<div class="mono" style="font-size:10.5px;color:var(--accent);margin-bottom:4px;">改参：${escHtml(g.mutations.join(" · "))}</div>` : ""}
+      ${(g.lessons || []).map((l) => `<div class="kb-desc">• ${escHtml(l)}</div>`).join("")}
+    </div>`).join("");
+
+  // Knowledge Base Tab 3: Graduation Matrix
+  const grad = data.graduation_readiness;
+  if ($("graduationMatrix") && grad && grad.checks) {
+    $("graduationMatrix").innerHTML = `
+      <div class="notice notice-warn" style="margin-bottom:9px;">
+        <b>当前评级：</b>${String(grad.verdict || "").replace(/[🎓⏳✅🧪]/g, "").trim()}
+      </div>
+      <div class="kv-grid-2">
+        ${grad.checks.map((c) => `
+          <div class="grad-item ${c.passed ? "pass" : ""}">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <span style="font-size:11px;color:var(--text-2);">${c.label}</span>
+              <span class="badge ${c.passed ? "badge-down" : ""}" style="font-size:9.5px;">${c.passed ? "达标" : "进行中"}</span>
+            </div>
+            <div class="mono" style="font-size:15px;font-weight:700;margin-top:5px;color:${c.passed ? "var(--down)" : "var(--text-1)"};">${c.current}</div>
+          </div>`).join("")}
+      </div>`;
+  }
+  updateKbBadge();
+
+  // Exit-Reason Summary Strip + Full Filterable Self-Evolution Trade Blotter
+  const er = eth.exit_reasons || {};
+  $("exitReasonStrip").innerHTML = `
+    <div style="display:flex;gap:12px;flex-wrap:wrap;">
+      <span>移动止盈 <b class="up">${er.TRAILING_STOP || 0}</b></span>
+      <span>目标止盈 <b class="up">${er.TAKE_PROFIT || 0}</b></span>
+      <span>保本出场 <b class="gold">${er.BREAKEVEN_STOP || 0}</b></span>
+      <span>到期换仓 <b class="accent">${er.MAX_HOLD || 0}</b></span>
+      <span>刚性止损 <b class="down">${er.STOP_LOSS || 0}</b></span>
+    </div>
+    <div>均盈 <b class="up">${fmtPct(eth.avg_win_pct)}</b> ｜ 均亏 <b class="down">${fmtPct(eth.avg_loss_pct)}</b> ｜ 税费 <b>${fmtYuan(eth.total_fees || 0)}</b></div>
+  `;
+  renderEvoTradesTable("evoTradesHead", "evoTradesBody", APP.evoTradeSource, APP.evoTradeFilter, 200);
+
+  // Generation Audit Table
+  if ($("genCountBadge")) $("genCountBadge").textContent = `共 ${gens.length} 代`;
   $("versionsAuditBody").innerHTML = gens.map((g) => {
     const isAct = Number(g.gen_id) === Number(activeGen);
     const m = g.metrics || {};
@@ -1323,37 +1522,33 @@ function renderAutoEvoTab(data) {
       </tr>`;
   }).join("");
 
-  // Research Tab C: Live Graduation Matrix
-  const grad = data.graduation_readiness;
-  if ($("graduationMatrix") && grad && grad.checks) {
-    $("graduationMatrix").innerHTML = `
-      <div class="notice notice-warn" style="margin-bottom:10px;">
-        <b>当前评估结论：</b>${String(grad.verdict || "").replace(/[🎓⏳✅🧪]/g, "").trim()}
-      </div>
-      <div class="grad-grid">
-        ${grad.checks.map((c) => `
-          <div class="grad-item ${c.passed ? "pass" : ""}">
-            <div style="display:flex;justify-content:space-between;align-items:center;">
-              <span style="font-size:11.5px;color:var(--text-2);">${c.label}</span>
-              <span class="badge ${c.passed ? "badge-down" : ""}" style="font-size:10px;">${c.passed ? "已达标" : "进行中"}</span>
-            </div>
-            <div class="mono" style="font-size:16px;font-weight:700;margin-top:6px;color:${c.passed ? "var(--down)" : "var(--text-1)"};">${c.current}</div>
-          </div>`).join("")}
-      </div>`;
+  // Daily Journals & Weekly Reports Selectors
+  const jSel = $("journalSelect"), wSel = $("weeklySelect");
+  if (journals.length && jSel) {
+    const cur = jSel.value;
+    jSel.innerHTML = journals.map((j) => `<option value="${j.date}">${j.date} 日记</option>`).join("");
+    jSel.value = journals.some((j) => j.date === cur) ? cur : journals[0].date;
+  }
+  if (weeklies.length && wSel) {
+    const curW = wSel.value;
+    wSel.innerHTML = weeklies.map((w) => `<option value="${w.id}">${w.id} 周报</option>`).join("");
+    wSel.value = weeklies.some((w) => w.id === curW) ? curW : weeklies[0].id;
+  } else if (wSel) {
+    wSel.innerHTML = `<option value="">暂无周报</option>`;
   }
 
-  // Research Tab A: Daily Formatted Journal
-  const journals = data.journals || [];
-  const sel = $("journalSelect");
-  if (journals.length) {
-    const cur = sel.value;
-    sel.innerHTML = journals.map((j) => `<option value="${j.date}">${j.date} 复盘报告 (${(j.size_bytes / 1024).toFixed(1)}KB)</option>`).join("");
-    const pick = journals.some((j) => j.date === cur) ? cur : journals[0].date;
-    sel.value = pick;
-    loadJournalContent(pick);
-  } else {
-    sel.innerHTML = `<option value="">暂无报告</option>`;
-    $("journalViewer").innerHTML = `<div class="flat">尚未生成每日复盘报告，交易日 15:20 自动归档。</div>`;
+  if (APP.reportKind === "daily" && jSel?.value) loadJournalContent(jSel.value);
+  else if (APP.reportKind === "weekly" && wSel?.value) loadWeeklyContent(wSel.value);
+}
+
+function updateKbBadge() {
+  const b = $("kbCountBadge");
+  if (!b || !APP.evoData) return;
+  if (APP.kbTab === "falsified") b.textContent = `${(APP.evoData.knowledge_base?.falsified_hypotheses || []).length} 项证伪`;
+  else if (APP.kbTab === "lessons") b.textContent = `${(APP.evoData.generations || []).length} 代沉淀`;
+  else {
+    const c = APP.evoData.graduation_readiness?.checks || [];
+    b.textContent = `${c.filter((x) => x.passed).length} / ${c.length} 达标`;
   }
 }
 
@@ -1363,7 +1558,20 @@ async function loadJournalContent(dateStr) {
     const res = await apiGet(`/api/evolution/journal?date=${encodeURIComponent(dateStr)}`);
     $("journalViewer").innerHTML = renderMarkdownLite(res.content || "");
   } catch {
-    $("journalViewer").innerHTML = `<div class="flat">读取复盘报告失败</div>`;
+    $("journalViewer").innerHTML = `<div class="flat">读取每日复盘报告失败</div>`;
+  }
+}
+
+async function loadWeeklyContent(repId) {
+  if (!repId) {
+    $("journalViewer").innerHTML = `<div class="flat">暂无周度体检报告</div>`;
+    return;
+  }
+  try {
+    const res = await apiGet(`/api/evolution/weekly?id=${encodeURIComponent(repId)}`);
+    $("journalViewer").innerHTML = renderMarkdownLite(res.content || "");
+  } catch {
+    $("journalViewer").innerHTML = `<div class="flat">读取周度体检报告失败</div>`;
   }
 }
 
@@ -1423,17 +1631,82 @@ function startAutoRefreshLoop() {
 function bindEvents() {
   document.querySelectorAll(".nav-item").forEach((btn) => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
 
-  document.querySelectorAll("#researchTabs .seg-tab").forEach((btn) => {
+  // Equity Curve Mode Toggle (Live vs Gen 12 3-Year)
+  document.querySelectorAll("#curveModeTabs .seg-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
-      document.querySelectorAll("#researchTabs .seg-tab").forEach((b) => b.classList.remove("active"));
+      document.querySelectorAll("#curveModeTabs .seg-tab").forEach((b) => b.classList.remove("active"));
       btn.classList.add("active");
-      const target = btn.dataset.rtab;
-      APP.currentResearchTab = target;
-      document.querySelectorAll(".rpanel").forEach((p) => p.classList.toggle("active", p.id === `rpanel-${target}`));
-      if ($("journalControls")) $("journalControls").style.display = target === "journal" ? "flex" : "none";
+      APP.curveMode = btn.dataset.cmode;
+      drawActiveEquityChart(-1);
     });
   });
 
+  // Home Dual-Track Trade Blotter Toggle
+  document.querySelectorAll("#homeTradeTabs .seg-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      APP.homeTradeTouched = true;
+      document.querySelectorAll("#homeTradeTabs .seg-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      APP.homeTradeMode = btn.dataset.htrade;
+      const eth = APP.evoData?.evo_trades_history;
+      const st = APP.evoData?.sim_portfolio?.stats;
+      if ($("simFeesBadge")) {
+        $("simFeesBadge").textContent = APP.homeTradeMode === "evo"
+          ? `3年真实税费 ${fmtYuan(eth?.total_fees || 0)}`
+          : `实盘累计费用 ${fmtYuan(st?.total_fees || 0)}`;
+      }
+      renderEvoTradesTable("homeTradesHead", "homeTradesBody", APP.homeTradeMode, "ALL", 25);
+    });
+  });
+
+  // Learning Center: Daily vs Weekly Reports
+  document.querySelectorAll("#reportKindTabs .seg-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#reportKindTabs .seg-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      APP.reportKind = btn.dataset.rkind;
+      $("journalSelect").style.display = APP.reportKind === "daily" ? "inline-block" : "none";
+      $("weeklySelect").style.display = APP.reportKind === "weekly" ? "inline-block" : "none";
+      if (APP.reportKind === "daily") loadJournalContent($("journalSelect").value);
+      else loadWeeklyContent($("weeklySelect").value);
+    });
+  });
+  $("journalSelect")?.addEventListener("change", (e) => loadJournalContent(e.target.value));
+  $("weeklySelect")?.addEventListener("change", (e) => loadWeeklyContent(e.target.value));
+
+  // Learning Center: Knowledge Base Tabs
+  document.querySelectorAll("#kbTabs .seg-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#kbTabs .seg-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      APP.kbTab = btn.dataset.kbtab;
+      document.querySelectorAll(".kbpanel").forEach((p) => p.classList.toggle("active", p.id === `kbpanel-${APP.kbTab}`));
+      updateKbBadge();
+    });
+  });
+
+  // Learning Center: Full Self-Evolution Trade Source & Filter Chips
+  document.querySelectorAll("#evoTradeSourceTabs .seg-tab").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#evoTradeSourceTabs .seg-tab").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      APP.evoTradeSource = btn.dataset.tsrc;
+      $("evoTradeFilters").style.display = APP.evoTradeSource === "evo" ? "flex" : "none";
+      $("exitReasonStrip").style.display = APP.evoTradeSource === "evo" ? "flex" : "none";
+      renderEvoTradesTable("evoTradesHead", "evoTradesBody", APP.evoTradeSource, APP.evoTradeFilter, 200);
+    });
+  });
+
+  document.querySelectorAll("#evoTradeFilters .fchip").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll("#evoTradeFilters .fchip").forEach((b) => b.classList.remove("active"));
+      btn.classList.add("active");
+      APP.evoTradeFilter = btn.dataset.flt;
+      renderEvoTradesTable("evoTradesHead", "evoTradesBody", APP.evoTradeSource, APP.evoTradeFilter, 200);
+    });
+  });
+
+  // Market Sub-Tabs
   document.querySelectorAll("#marketSubTabs .seg-tab").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#marketSubTabs .seg-tab").forEach((b) => b.classList.remove("active"));
@@ -1453,7 +1726,7 @@ function bindEvents() {
       showToast("云端快照与实时盘口已更新");
     } else {
       await Promise.all([loadAutoEvolution(true), loadOverview(true), loadDailyFunnel(true)]);
-      showToast("实时行情与实盘组合已刷新");
+      showToast("实时行情、学习成果与交易记录已刷新");
     }
   });
 
@@ -1465,24 +1738,21 @@ function bindEvents() {
   $("rescanRadarBtn")?.addEventListener("click", () => loadDailyFunnel(false));
   $("stockAnalyzeBtn")?.addEventListener("click", () => loadStockAnalysis($("stockDirectInput").value));
   $("stockDirectInput")?.addEventListener("keydown", (e) => { if (e.key === "Enter") loadStockAnalysis($("stockDirectInput").value); });
-  $("journalSelect")?.addEventListener("change", (e) => loadJournalContent(e.target.value));
 
-  // Interactive Equity Curve Crosshair
   const eqCanvas = $("liveCurveCanvas");
   if (eqCanvas) {
     eqCanvas.addEventListener("mousemove", (e) => {
       const st = APP.liveChartState;
       if (!st || !st.labels.length) return;
       const rect = eqCanvas.getBoundingClientRect();
-      const plotW = Math.max(1, rect.width - 80);
+      const plotW = Math.max(1, rect.width - 82);
       const frac = Math.max(0, Math.min(1, (e.clientX - rect.left - 16) / plotW));
       const idx = st.labels.length === 1 ? 0 : Math.round(frac * (st.labels.length - 1));
-      drawLiveEquityChart(idx);
+      drawActiveEquityChart(idx);
     });
-    eqCanvas.addEventListener("mouseleave", () => drawLiveEquityChart(-1));
+    eqCanvas.addEventListener("mouseleave", () => drawActiveEquityChart(-1));
   }
 
-  // Interactive K-Line Crosshair (X + Y)
   const kCanvas = $("klineCanvas");
   if (kCanvas) {
     kCanvas.addEventListener("mousemove", (e) => {
@@ -1497,7 +1767,7 @@ function bindEvents() {
 
   window.addEventListener("resize", () => {
     if (APP.currentStock) drawKlineCanvas(-1, -1);
-    if (APP.liveChartState) drawLiveEquityChart(-1);
+    if (APP.evoData) drawActiveEquityChart(-1);
   });
 
   if (APP.isCloudStatic && $("syncCloudEvoBtn")) {
