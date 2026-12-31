@@ -161,6 +161,14 @@ def _recompute_portfolio_stats(p: Dict[str, Any], cur_equity: Optional[float] = 
     shadow = p.get("shadow_watch", [])
     avoided = sum(1 for s in shadow if s.get("evaluated") and s.get("verdict") == "AVOIDED_DROP")
     missed = sum(1 for s in shadow if s.get("evaluated") and s.get("verdict") == "MISSED_RALLY")
+    avoided_loss_yuan = round(
+        sum(abs(float(s.get("opp_yuan", 0.0))) for s in shadow if s.get("evaluated") and s.get("verdict") == "AVOIDED_DROP"),
+        2,
+    )
+    missed_gain_yuan = round(
+        sum(max(0.0, float(s.get("opp_yuan", 0.0))) for s in shadow if s.get("evaluated") and s.get("verdict") == "MISSED_RALLY"),
+        2,
+    )
 
     p["stats"] = {
         "total_buys": len(buys),
@@ -177,6 +185,8 @@ def _recompute_portfolio_stats(p: Dict[str, Any], cur_equity: Optional[float] = 
         "cash_days": len(shadow),
         "avoided_drop_hits": avoided,
         "missed_rally_hits": missed,
+        "avoided_loss_yuan": avoided_loss_yuan,
+        "missed_gain_yuan": missed_gain_yuan,
     }
 
 
@@ -290,16 +300,35 @@ def get_sellable_shares(pos: Dict[str, Any], cur_date: str) -> int:
     return total
 
 
+def is_quote_limit_down_locked(quote: Optional[Dict[str, Any]]) -> bool:
+    """Return True if stock is currently locked at A-share limit-down with no intraday bounce."""
+    if not quote:
+        return False
+    ld = float(quote.get("limit_down") or 0.0)
+    cur = float(quote.get("price") or 0.0)
+    hi = float(quote.get("high") or cur)
+    if ld <= 0 or cur <= 0:
+        return False
+    eps = max(0.01, ld * 0.0015)
+    return (cur <= ld + eps) and (hi <= ld + eps)
+
+
 def execute_sell(
     symbol: str,
     price: float,
     reason: str,
     lots: Optional[int] = None,
     trade_date: Optional[str] = None,
+    quote: Optional[Dict[str, Any]] = None,
+    slippage_pct: float = 0.0,
 ) -> Dict[str, Any]:
-    """Execute simulated A-share sell enforcing strict T+1 lock and stamp duty + commission."""
+    """Execute simulated A-share sell enforcing strict T+1 lock, limit-down lock, and stamp duty + commission."""
     if price <= 0:
         raise ValueError(f"无效卖出价: {price}")
+    if is_quote_limit_down_locked(quote):
+        raise ValueError(f"触及跌停封死（{symbol} 现价 {price} = 跌停价），按真实A股规则当前无法成交，顺延观察")
+    if slippage_pct > 0:
+        price = round(price * (1.0 - slippage_pct / 100.0), 3)
 
     p = load_portfolio()
     today = trade_date or dt.datetime.now().strftime("%Y-%m-%d")
@@ -422,12 +451,15 @@ def evaluate_shadow_watch(live_quotes: Dict[str, Dict[str, Any]], hs300_now: flo
                 ch = round((float(q["price"]) - float(c["price"])) / float(c["price"]) * 100.0, 2)
                 cand_changes.append({"name": c["name"], "code": c["code"], "chg_pct": ch})
         avg_cand_chg = round(sum(x["chg_pct"] for x in cand_changes) / len(cand_changes), 2) if cand_changes else hs_chg
+        # Quantify ¥ opportunity cost / ¥ loss avoided on a standard 35% single position
+        est_pos_yuan = float(p.get("initial_cash", 100000.0)) * 0.35
+        opp_yuan = round(est_pos_yuan * avg_cand_chg / 100.0, 2)
         if avg_cand_chg <= -0.5 or hs_chg <= -0.5:
             verdict = "AVOIDED_DROP"
-            detail = f"空仓避险成功！沪深300 {hs_chg:+.2f}%，跳过标的均值 {avg_cand_chg:+.2f}%"
+            detail = f"空仓避险成功！沪深300 {hs_chg:+.2f}%，跳过标的均值 {avg_cand_chg:+.2f}%（约规避亏损 ¥{abs(opp_yuan):,.0f}）"
         elif avg_cand_chg >= 4.0:
             verdict = "MISSED_RALLY"
-            detail = f"踏空预警！跳过标的均值飙涨 {avg_cand_chg:+.2f}%（沪深300 {hs_chg:+.2f}%）"
+            detail = f"踏空预警！跳过标的均值飙涨 {avg_cand_chg:+.2f}%（沪深300 {hs_chg:+.2f}%，约错失收益 ¥{max(0.0, opp_yuan):,.0f}）"
         else:
             verdict = "NEUTRAL"
             detail = f"震荡合理空仓。沪深300 {hs_chg:+.2f}%，跳过标的均值 {avg_cand_chg:+.2f}%"
@@ -437,6 +469,7 @@ def evaluate_shadow_watch(live_quotes: Dict[str, Dict[str, Any]], hs300_now: flo
         entry["hs300_chg_pct"] = hs_chg
         entry["cand_results"] = cand_changes
         entry["avg_cand_chg_pct"] = avg_cand_chg
+        entry["opp_yuan"] = opp_yuan
         entry["verdict"] = verdict
         entry["detail"] = detail
         evaluated_now.append(entry)
@@ -635,7 +668,7 @@ def evolve_generation(
     return entry
 
 
-def rollback_generation(target_gen_id: int) -> Dict[str, Any]:
+def rollback_generation(target_gen_id: int, note: Optional[str] = None) -> Dict[str, Any]:
     """Restore an older generation prompt and parameters as the active brain."""
     log = load_evolution_log()
     gens = log.get("generations", [])
@@ -658,10 +691,115 @@ def rollback_generation(target_gen_id: int) -> Dict[str, Any]:
     log.setdefault("rollbacks", []).insert(0, {
         "time": now,
         "restored_gen": int(target_gen_id),
-        "note": f"手动回滚至 Gen {target_gen_id} ({target.get('style_name', '')})",
+        "note": note or f"手动回滚至 Gen {target_gen_id} ({target.get('style_name', '')})",
     })
     save_evolution_log(log)
     return {"active_gen": int(target_gen_id), "target": target}
+
+
+def check_and_auto_rollback(
+    max_consecutive_losses: int = 3,
+    max_gen_drawdown_pct: float = -5.0,
+) -> Optional[Dict[str, Any]]:
+    """
+    P2 Safety Valve: automatically roll back to the best prior historical generation if
+    the currently active live generation suffers >= 3 consecutive losing closed trades
+    OR loses more than 5% realized equity under this generation.
+    """
+    log = load_evolution_log()
+    active_gen = int(log.get("active_gen", 0) or 0)
+    gens = log.get("generations") or []
+    if active_gen <= 1 or len(gens) < 2:
+        return None
+
+    p = load_portfolio()
+    sells_this_gen = [
+        t for t in p.get("trades", [])
+        if t.get("side") == "SELL" and int(t.get("entry_gen") or t.get("gen_id") or 0) == active_gen
+    ]
+    if not sells_this_gen:
+        return None
+
+    # Trades are newest-first; count consecutive losing closed trades at the head
+    consec_losses = 0
+    for tr in sells_this_gen:
+        if float(tr.get("realized_pnl", 0.0)) <= 0:
+            consec_losses += 1
+        else:
+            break
+
+    init_cash = float(p.get("initial_cash", 100000.0))
+    gen_pnl_pct = round(sum(float(tr.get("realized_pnl", 0.0)) for tr in sells_this_gen) / max(1.0, init_cash) * 100.0, 2)
+
+    trigger_reason = ""
+    if consec_losses >= max_consecutive_losses:
+        trigger_reason = f"Gen {active_gen} 实盘连续 {consec_losses} 笔平仓亏损"
+    elif gen_pnl_pct <= max_gen_drawdown_pct:
+        trigger_reason = f"Gen {active_gen} 实盘累计回撤达 {gen_pnl_pct:.2f}%（突破 {max_gen_drawdown_pct:.1f}% 熔断线）"
+
+    if not trigger_reason:
+        return None
+
+    # Pick best prior kept generation (exclude current active_gen)
+    prior_candidates = [
+        g for g in gens
+        if int(g.get("gen_id", 0)) < active_gen
+        and g.get("kept", True)
+        and load_generation_prompt(int(g.get("gen_id", 0)))
+    ]
+    if not prior_candidates:
+        return None
+    prior_candidates.sort(
+        key=lambda g: float((g.get("metrics") or {}).get("fitness_score", -999.0)),
+        reverse=True,
+    )
+    best_prior = prior_candidates[0]
+    target_id = int(best_prior["gen_id"])
+    note = f"🛡️ 自动风控熔断回滚：{trigger_reason} → 自动切回历史最优 Gen {target_id} ({best_prior.get('style_name', '')})"
+    res = rollback_generation(target_id, note=note)
+    return {
+        "triggered": True,
+        "from_gen": active_gen,
+        "to_gen": target_id,
+        "reason": trigger_reason,
+        "note": note,
+        "result": res,
+    }
+
+
+def compute_graduation_readiness(portfolio: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """
+    P2 Live-Trading Graduation Scorecard:
+    Objective gates that the ¥100k paper AI must clear before risking real capital.
+    """
+    p = portfolio or load_portfolio()
+    stats = p.get("stats") or {}
+    curve = p.get("equity_curve") or []
+    days = len(curve)
+    closed = int(stats.get("closed_trades", 0))
+    win_rate = float(stats.get("win_rate_pct", 0.0))
+    pf = float(stats.get("profit_factor", 0.0))
+    max_dd = float(stats.get("max_drawdown_pct", 0.0))
+    cum_ret = float(curve[-1].get("cum_return_pct", 0.0)) if curve else 0.0
+
+    checks = [
+        {"key": "trading_days", "label": "实盘模拟交易日 ≥ 20天", "current": f"{days} 天", "passed": days >= 20},
+        {"key": "closed_trades", "label": "完整平仓闭环 ≥ 15笔", "current": f"{closed} 笔", "passed": closed >= 15},
+        {"key": "positive_return", "label": "累计净值正收益 (> 0%)", "current": f"{cum_ret:+.2f}%", "passed": cum_ret > 0.0},
+        {"key": "drawdown_guard", "label": "最大回撤受控 (≤ 8.0%)", "current": f"{max_dd:.2f}%", "passed": max_dd >= -8.0},
+        {"key": "profit_factor", "label": "实盘盈亏比 PF ≥ 1.30", "current": f"{pf:.2f}", "passed": closed >= 5 and pf >= 1.30},
+        {"key": "win_rate", "label": "实盘胜率 ≥ 42.0%", "current": f"{win_rate:.1f}%", "passed": closed >= 5 and win_rate >= 42.0},
+    ]
+    passed_n = sum(1 for c in checks if c["passed"])
+    ready = passed_n == len(checks)
+    return {
+        "ready_for_real_money": ready,
+        "passed_count": passed_n,
+        "total_checks": len(checks),
+        "progress_pct": round(passed_n / len(checks) * 100.0, 1),
+        "verdict": "✅ 已通过实盘毕业门槛，可小仓跟单验证" if ready else f"🧪 模拟验证期 ({passed_n}/{len(checks)} 达标，建议达标后再上真钱实盘)",
+        "checks": checks,
+    }
 
 
 # ---------------------------------------------------------------------------
