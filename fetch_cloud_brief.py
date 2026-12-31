@@ -144,12 +144,25 @@ def main() -> None:
     else:
         lines.append(f"- 今日无新成交（最新状态：`{last_nav.get('action_summary', '空仓等待')}`）。")
 
+    strat = _read_repo_json("evolution/active_strategy.json") or {}
+    be_trig = float(strat.get("breakeven_trigger_pct", 4.0) or 4.0)
+    tr_trig = float(strat.get("trailing_trigger_pct", 7.5) or 7.5)
+    tr_dd = float(strat.get("trailing_dd_pct", 3.2) or 3.2)
+
     if positions:
-        lines.append("- **当前持仓**：")
+        lines.append("- **当前持仓 & 券商条件单精确挂单卡（纯沪深主板 · 万1.5不免五）**：")
         for p in positions:
-            lines.append(f"  - `{p.get('name')}({p.get('code')})` `{p.get('shares')}股` · 成本 `{p.get('avg_cost')}` · 止损 `{p.get('stop_loss')}` · 目标 `{p.get('target_price')}`")
+            cost = float(p.get("avg_cost") or 0)
+            sl = float(p.get("stop_loss") or cost * 0.945)
+            tp = float(p.get("target_price") or cost * 1.20)
+            be_p = round(cost * (1.0 + be_trig / 100.0), 2)
+            be_lock = round(cost * 1.004, 2)
+            tr_p = round(cost * (1.0 + tr_trig / 100.0), 2)
+            lines.append(f"  - **`{p.get('name')}({p.get('code')})`** `{p.get('shares')}股` · 成本 `{cost}` · 行业 `{p.get('industry', '主板')}`")
+            lines.append(f"    - 📲 **止损条件单**：最新价 `≤ {sl:.2f}` 市价/对手价卖出（冲上 `{be_p:.2f}` 后改挂保本价 `≤ {be_lock:.2f}`）")
+            lines.append(f"    - 📲 **回落止盈单**：最新价 `≥ {tr_p:.2f} (+{tr_trig}%)` 且自最高点回落 `≥ {tr_dd}%` 自动卖出 ｜ **目标止盈**：`≥ {tp:.2f}`")
     else:
-        lines.append("- **当前持仓**：100% 空仓持币等待。")
+        lines.append("- **当前持仓**：100% 空仓持币等待（无需挂卖出条件单）。")
 
     if shadow_today:
         lines.append("- **影子复核**：" + "；".join(str(s.get("detail") or s.get("reason") or "") for s in shadow_today[:2]))
