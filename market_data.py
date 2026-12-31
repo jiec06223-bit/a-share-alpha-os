@@ -989,17 +989,21 @@ def get_stock_bundle(query: str) -> Dict[str, Any]:
         else:
             sym = normalize_symbol(q)
 
-    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+    import tushare_client as tsc
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=6) as ex:
         f_qt = ex.submit(fetch_tencent_quotes, [sym])
         f_kl = ex.submit(fetch_kline, sym, 120)
         f_mf = ex.submit(fetch_stock_moneyflow_single, sym)
         f_ev = ex.submit(fetch_stock_announcements_and_news, sym)
         f_m5 = ex.submit(fetch_5min_intraday_profile, sym)
+        f_ts = ex.submit(tsc.get_stock_tushare_enrichment, sym, True)
         qt_map = f_qt.result()
         kline = f_kl.result()
         moneyflow = f_mf.result()
         events = f_ev.result()
         intraday_m5 = f_m5.result()
+        ts_data = f_ts.result()
 
     quote_data = qt_map.get(sym)
     if not quote_data:
@@ -1012,4 +1016,5 @@ def get_stock_bundle(query: str) -> Dict[str, Any]:
         "moneyflow": moneyflow,
         "events": events,
         "intraday_m5": intraday_m5,
+        "tushare": ts_data,
     }
